@@ -6,7 +6,7 @@ import {
   getSettings as getSettingsRaw,
   getTheme as getThemeRaw,
   type Theme,
-} from './queries';
+} from './queries.ts';
 import { getPublicEvents as getPublicEventsRaw } from '@/lib/events';
 import { getManagedImagesFromRecord, type ManagedImage } from '@/lib/media';
 import { legacySiteMediaUrl } from '@/lib/media-storage';

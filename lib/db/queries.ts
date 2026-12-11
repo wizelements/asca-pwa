@@ -1,5 +1,6 @@
 import { getDb } from '../db.ts';
 import { createMediaAsset } from '../media-storage.ts';
+import type { Client } from '@libsql/client/http';
 
 export type Role = 'admin' | 'editor' | 'viewer';
 
@@ -948,8 +949,12 @@ export async function getRecentActivity(limit = 10): Promise<any[]> {
   }));
 }
 
-export async function logActivity(type: string, title: string, user: string): Promise<void> {
-  const db = getDb();
+export async function logActivity(
+  type: string,
+  title: string,
+  user: string,
+  db: Pick<Client, 'execute'> = getDb()
+): Promise<void> {
   await db.execute({
     sql: 'INSERT INTO activities (type, title, user, timestamp) VALUES (?, ?, ?, unixepoch())',
     args: [type, title, user],

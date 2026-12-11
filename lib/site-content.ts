@@ -1,8 +1,10 @@
 import 'server-only';
 
 import { unstable_cache } from 'next/cache';
+import type { Client } from '@libsql/client/http';
 
-import { getDb } from '@/lib/db';
+import { getDb, withTransaction } from '@/lib/db';
+import { logActivity } from '@/lib/db/queries';
 import {
   SITE_CONTENT_FIELD_MAP,
   getDefaultSiteContent,
@@ -12,6 +14,12 @@ import {
 export const CACHE_TAG_SITE_CONTENT = 'site-content';
 
 export type SiteContentValues = Record<string, string | string[]>;
+
+export class SiteContentConflictError extends Error {
+  constructor() {
+    super('Someone changed this text after you opened it. Your edits are still here. Copy them before reloading the latest text.');
+  }
+}
 
 function decodeValue(field: SiteContentFieldDefinition, value: string): string | string[] {
   if (field.type !== 'list') return value;
@@ -33,23 +41,35 @@ function isMissingTableError(error: unknown) {
   return error instanceof Error && /no such table:\s*site_content/i.test(error.message);
 }
 
-export async function getSiteContent(): Promise<SiteContentValues> {
+async function readSiteContent(db: Pick<Client, 'execute'>): Promise<SiteContentValues> {
   const defaults = getDefaultSiteContent();
-  const db = getDb();
+  const result = await db.execute('SELECT key, value FROM site_content');
+  for (const row of result.rows) {
+    const key = String(row.key);
+    const field = SITE_CONTENT_FIELD_MAP.get(key);
+    if (field) defaults[key] = decodeValue(field, String(row.value ?? ''));
+  }
+  return defaults;
+}
 
+export async function getSiteContent(): Promise<SiteContentValues> {
   try {
-    const result = await db.execute('SELECT key, value FROM site_content');
-    for (const row of result.rows) {
-      const key = String(row.key);
-      const field = SITE_CONTENT_FIELD_MAP.get(key);
-      if (!field) continue;
-      defaults[key] = decodeValue(field, String(row.value ?? ''));
-    }
-    return defaults;
+    return await readSiteContent(getDb());
   } catch (error) {
     // PR previews created before the additive production migration must still
     // render safely from code defaults. Writes never silently fall back.
-    if (isMissingTableError(error)) return defaults;
+    if (isMissingTableError(error)) return getDefaultSiteContent();
+    throw error;
+  }
+}
+
+/** Check whether this deployment can persist administrator text edits. */
+export async function isSiteContentWritable(): Promise<boolean> {
+  try {
+    await getDb().execute('SELECT 1 FROM site_content LIMIT 1');
+    return true;
+  } catch (error) {
+    if (isMissingTableError(error)) return false;
     throw error;
   }
 }
@@ -93,7 +113,9 @@ function validateValue(field: SiteContentFieldDefinition, value: unknown): strin
 
 export async function updateSiteContent(
   updates: Record<string, unknown>,
-  updatedBy?: number
+  updatedBy?: number,
+  expectedValues?: Record<string, unknown>,
+  activityUser?: string
 ): Promise<SiteContentValues> {
   const entries = Object.entries(updates);
   if (entries.length === 0) throw new Error('No page text changes were provided.');
@@ -105,28 +127,42 @@ export async function updateSiteContent(
     return { key, field, value: validateValue(field, value) };
   });
 
-  const db = getDb();
+  const statements = validated.map((item) => ({
+    sql: `INSERT INTO site_content (key, value, updated_by, created_at, updated_at)
+          VALUES (?, ?, ?, unixepoch(), unixepoch())
+          ON CONFLICT(key) DO UPDATE SET
+            value = excluded.value,
+            updated_by = excluded.updated_by,
+            updated_at = unixepoch()`,
+    args: [item.key, encodeValue(item.field, item.value), updatedBy ?? null],
+  }));
+
   try {
-    await db.batch(
-      validated.map((item) => ({
-        sql: `INSERT INTO site_content (key, value, updated_by, created_at, updated_at)
-              VALUES (?, ?, ?, unixepoch(), unixepoch())
-              ON CONFLICT(key) DO UPDATE SET
-                value = excluded.value,
-                updated_by = excluded.updated_by,
-                updated_at = unixepoch()`,
-        args: [item.key, encodeValue(item.field, item.value), updatedBy ?? null],
-      })),
-      'write'
-    );
+    if (!expectedValues && !activityUser) {
+      await getDb().batch(statements, 'write');
+      return await getSiteContent();
+    }
+
+    return await withTransaction(async (tx) => {
+      const current = await readSiteContent(tx);
+      for (const { key } of validated) {
+        if (expectedValues && JSON.stringify(expectedValues[key]) !== JSON.stringify(current[key])) {
+          throw new SiteContentConflictError();
+        }
+      }
+      await tx.batch(statements);
+      if (activityUser) {
+        await logActivity('site-content', 'Updated public page text', activityUser, tx);
+      }
+      for (const { key, value } of validated) current[key] = value;
+      return current;
+    });
   } catch (error) {
     if (isMissingTableError(error)) {
       throw new Error('Page text storage has not been migrated in this environment yet.');
     }
     throw error;
   }
-
-  return getSiteContent();
 }
 
 

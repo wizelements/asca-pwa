@@ -94,4 +94,95 @@ describe('client-editable site content', () => {
     const afterValues = await getSiteContent();
     assert.equal(afterValues['about.hero.title'], beforeValues['about.hero.title']);
   });
+
+  it('rejects the full batch on a stale value and accepts still-current independent fields', async () => {
+    const { getSiteContent, updateSiteContent, SiteContentConflictError } = await import('../../lib/site-content.ts');
+    const titleKey = 'about.hero.title';
+    const listKey = 'members.reasons.items';
+    const original = await getSiteContent();
+    await updateSiteContent({ [titleKey]: 'First editor won' }, 1, { [titleKey]: original[titleKey] });
+
+    await assert.rejects(() => updateSiteContent({
+      [titleKey]: 'Stale editor edit',
+      [listKey]: ['An unrelated edit in the same save'],
+    }, 2, {
+      [titleKey]: original[titleKey],
+      [listKey]: original[listKey],
+    }), SiteContentConflictError);
+
+    const afterConflict = await getSiteContent();
+    assert.equal(afterConflict[titleKey], 'First editor won');
+    assert.deepEqual(afterConflict[listKey], original[listKey]);
+
+    await updateSiteContent({ [listKey]: ['An independent edit'] }, 2, { [listKey]: original[listKey] });
+    const afterIndependentSave = await getSiteContent();
+    assert.equal(afterIndependentSave[titleKey], 'First editor won');
+    assert.deepEqual(afterIndependentSave[listKey], ['An independent edit']);
+  });
+
+  it('commits content and its activity together, and rolls both back on audit failure', async () => {
+    const { getSiteContent, updateSiteContent } = await import('../../lib/site-content.ts');
+    const key = 'about.hero.title';
+    const original = (await getSiteContent())[key];
+
+    // The test database has no activities table. The attempted save must roll back.
+    await assert.rejects(() => updateSiteContent(
+      { [key]: 'Must not be published' }, 1, { [key]: original }, 'Test officer'
+    ), /no such table.*activities/i);
+    assert.equal((await getSiteContent())[key], original);
+
+    await db.execute(`CREATE TABLE activities (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type TEXT NOT NULL, title TEXT NOT NULL, user TEXT NOT NULL, timestamp INTEGER
+    )`);
+    await updateSiteContent({ [key]: 'Audited change' }, 1, { [key]: original }, 'Test officer');
+    assert.equal((await getSiteContent())[key], 'Audited change');
+    const activity = await db.execute('SELECT type, title, user FROM activities');
+    assert.deepEqual(
+      activity.rows.map(({ type, title, user }) => ({ type, title, user })),
+      [{ type: 'site-content', title: 'Updated public page text', user: 'Test officer' }]
+    );
+  });
+
+  it('reports an audit failure without saving and confirms a committed save if cache refresh fails', async () => {
+    const { signToken, getPasswordVersion } = await import('../../lib/auth.ts');
+    const { getSiteContent } = await import('../../lib/site-content.ts');
+    const { POST } = await import('../../app/api/site-content/route.ts');
+    process.env.NEXTAUTH_SECRET = 'disposable-test-secret-at-least-32-characters';
+    const password = 'test-password-hash';
+    await db.execute(`CREATE TABLE users (
+      id INTEGER PRIMARY KEY, email TEXT, password TEXT, name TEXT, role TEXT, is_active INTEGER
+    )`);
+    await db.execute({
+      sql: 'INSERT INTO users (id, email, password, name, role, is_active) VALUES (?, ?, ?, ?, ?, ?)',
+      args: [1, 'officer@example.com', password, 'Test officer', 'admin', 1],
+    });
+    const token = await signToken({
+      sub: '1', email: 'officer@example.com', name: 'Test officer',
+      role: 'admin', passwordVersion: getPasswordVersion(password),
+    });
+    const key = 'about.hero.title';
+    const original = (await getSiteContent())[key];
+    const request = () => new Request('http://localhost/api/site-content', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updates: { [key]: 'Route tested change' }, expectedValues: { [key]: original } }),
+    });
+
+    await db.execute(`CREATE TRIGGER reject_site_content_audit BEFORE INSERT ON activities
+      BEGIN SELECT RAISE(ABORT, 'synthetic audit failure'); END`);
+    const rejected = await POST(request());
+    assert.equal(rejected.status, 500);
+    assert.equal((await rejected.json()).error, 'Unable to save page text. Please try again.');
+    assert.equal((await getSiteContent())[key], original);
+    await db.execute('DROP TRIGGER reject_site_content_audit');
+
+    // Direct invocation has no Next cache context, exercising the post-commit failure path.
+    const saved = await POST(request());
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).refreshPending, true);
+    assert.equal((await getSiteContent())[key], 'Route tested change');
+    const audit = await db.execute("SELECT COUNT(*) AS count FROM activities WHERE user = 'Test officer'");
+    assert.equal(Number(audit.rows[0].count), 2);
+  });
 });
