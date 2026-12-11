@@ -1,4 +1,4 @@
-import { revalidateTag } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { requireAuth } from '@/lib/auth';
@@ -56,6 +56,8 @@ export async function POST(request: NextRequest) {
       if (Object.keys(updates).some((key) => key.startsWith('shared.meeting.'))) {
         revalidateTag(CACHE_TAG_EVENTS);
       }
+      // Shared copy appears in the root layout and across many public routes.
+      revalidatePath('/', 'layout');
     } catch (error) {
       refreshPending = true;
       console.error('[SITE CONTENT CACHE REFRESH]', error);
