@@ -15,6 +15,16 @@ export const CACHE_TAG_SITE_CONTENT = 'site-content';
 
 export type SiteContentValues = Record<string, string | string[]>;
 
+export interface SiteContentHistoryEntry {
+  id: number;
+  fieldKey: string;
+  beforeValue: string | string[];
+  afterValue: string | string[];
+  actorName: string;
+  restoredFrom: number | null;
+  createdAt: number;
+}
+
 export class SiteContentConflictError extends Error {
   constructor() {
     super('Someone changed this text after you opened it. Your edits are still here. Copy them before reloading the latest text.');
@@ -67,11 +77,43 @@ export async function getSiteContent(): Promise<SiteContentValues> {
 export async function isSiteContentWritable(): Promise<boolean> {
   try {
     await getDb().execute('SELECT 1 FROM site_content LIMIT 1');
+    await getDb().execute('SELECT 1 FROM site_content_history LIMIT 1');
     return true;
   } catch (error) {
-    if (isMissingTableError(error)) return false;
+    if (error instanceof Error && /no such table:\s*site_content(?:_history)?/i.test(error.message)) return false;
     throw error;
   }
+}
+
+function parseHistoryRow(row: Record<string, unknown>): SiteContentHistoryEntry {
+  const fieldKey = String(row.field_key);
+  const field = SITE_CONTENT_FIELD_MAP.get(fieldKey);
+  if (!field) throw new Error('Unknown page text field in history.');
+  return {
+    id: Number(row.id),
+    fieldKey,
+    beforeValue: decodeValue(field, String(row.before_value)),
+    afterValue: decodeValue(field, String(row.after_value)),
+    actorName: String(row.actor_name),
+    restoredFrom: row.restored_from == null ? null : Number(row.restored_from),
+    createdAt: Number(row.created_at),
+  };
+}
+
+export async function listSiteContentHistory(keys: string[], beforeId?: number): Promise<SiteContentHistoryEntry[]> {
+  if (!keys.length) return [];
+  const result = await getDb().execute({
+    sql: `SELECT * FROM site_content_history WHERE field_key IN (${keys.map(() => '?').join(', ')})
+          ${beforeId ? 'AND id < ?' : ''}
+          ORDER BY id DESC LIMIT 50`,
+    args: beforeId ? [...keys, beforeId] : keys,
+  });
+  return result.rows.map((row) => parseHistoryRow(row));
+}
+
+export async function getSiteContentHistoryEntry(id: number): Promise<SiteContentHistoryEntry | null> {
+  const result = await getDb().execute({ sql: 'SELECT * FROM site_content_history WHERE id = ?', args: [id] });
+  return result.rows.length ? parseHistoryRow(result.rows[0]) : null;
 }
 
 export const getCachedSiteContent = unstable_cache(
@@ -115,7 +157,8 @@ export async function updateSiteContent(
   updates: Record<string, unknown>,
   updatedBy?: number,
   expectedValues?: Record<string, unknown>,
-  activityUser?: string
+  activityUser?: string,
+  restoredFrom?: number
 ): Promise<SiteContentValues> {
   const entries = Object.entries(updates);
   if (entries.length === 0) throw new Error('No page text changes were provided.');
@@ -152,13 +195,23 @@ export async function updateSiteContent(
       }
       await tx.batch(statements);
       if (activityUser) {
+        const historyStatements = validated
+          .filter(({ key, value }) => JSON.stringify(current[key]) !== JSON.stringify(value))
+          .map(({ key, field, value }) => ({
+            sql: `INSERT INTO site_content_history
+                  (field_key, before_value, after_value, actor_id, actor_name, restored_from)
+                  VALUES (?, ?, ?, ?, ?, ?)`,
+            args: [key, encodeValue(field, current[key]), encodeValue(field, value),
+              updatedBy ?? null, activityUser, restoredFrom ?? null],
+          }));
+        if (historyStatements.length) await tx.batch(historyStatements);
         await logActivity('site-content', 'Updated public page text', activityUser, tx);
       }
       for (const { key, value } of validated) current[key] = value;
       return current;
     });
   } catch (error) {
-    if (isMissingTableError(error)) {
+    if (error instanceof Error && /no such table:\s*site_content(?:_history)?/i.test(error.message)) {
       throw new Error('Page text storage has not been migrated in this environment yet.');
     }
     throw error;

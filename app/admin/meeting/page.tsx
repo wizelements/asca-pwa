@@ -149,6 +149,7 @@ export default function MonthlyMeetingEditor() {
               </button>
               <Link className="btn-admin-secondary" href="/" target="_blank" rel="noopener noreferrer">Check homepage ↗</Link>
               <Link className="btn-admin-secondary" href="/about" target="_blank" rel="noopener noreferrer">Check About page ↗</Link>
+              <Link className="btn-admin-secondary" href="/admin/content?page=shared">View meeting change history</Link>
             </div>
           </form>
         )}

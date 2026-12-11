@@ -3,11 +3,14 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { requireAuth } from '@/lib/auth';
 import { CACHE_TAG_EVENTS } from '@/lib/db/queries-cache';
+import { SITE_CONTENT_PAGES } from '@/lib/content/site-content';
 import {
   CACHE_TAG_SITE_CONTENT,
   SiteContentConflictError,
   getSiteContent,
+  getSiteContentHistoryEntry,
   isSiteContentWritable,
+  listSiteContentHistory,
   updateSiteContent,
 } from '@/lib/site-content';
 
@@ -21,9 +24,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export async function GET(request: NextRequest) {
   try {
-    await requireAuth(request);
+    const user = await requireAuth(request);
+    const params = new URL(request.url).searchParams;
+    const historyPage = params.get('historyPage');
+    if (historyPage !== null) {
+      const page = SITE_CONTENT_PAGES.find((item) => item.id === historyPage);
+      if (!page) return NextResponse.json({ error: 'Unknown page.' }, { status: 400 });
+      const beforeParam = params.get('beforeId');
+      const beforeId = beforeParam === null ? undefined : Number(beforeParam);
+      if (beforeId !== undefined && (!Number.isSafeInteger(beforeId) || beforeId < 1)) {
+        return NextResponse.json({ error: 'Invalid history position.' }, { status: 400 });
+      }
+      const keys = page.sections.flatMap((section) => section.fields.map((field) => field.key));
+      const history = await listSiteContentHistory(keys, beforeId);
+      return NextResponse.json({ history, canWrite: canWrite(user.role) });
+    }
     const [values, writable] = await Promise.all([getSiteContent(), isSiteContentWritable()]);
-    return NextResponse.json({ values, writable });
+    return NextResponse.json({ values, writable, canWrite: canWrite(user.role) });
   } catch (error: any) {
     if (error?.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -41,15 +58,32 @@ export async function POST(request: NextRequest) {
     }
 
     const body: unknown = await request.json().catch(() => null);
-    if (!isRecord(body) || !isRecord(body.updates)) {
+    if (!isRecord(body)) {
       return NextResponse.json({ error: 'Page text updates are required.' }, { status: 400 });
     }
-    const { updates, expectedValues } = body;
+    let updates: Record<string, unknown>;
+    let expectedValues: Record<string, unknown>;
+    let restoredFrom: number | undefined;
+    if (body.restoreRevisionId !== undefined) {
+      if (!Number.isSafeInteger(body.restoreRevisionId) || Number(body.restoreRevisionId) < 1) {
+        return NextResponse.json({ error: 'Choose a valid history entry.' }, { status: 400 });
+      }
+      const revision = await getSiteContentHistoryEntry(Number(body.restoreRevisionId));
+      if (!revision) return NextResponse.json({ error: 'History entry not found.' }, { status: 404 });
+      updates = { [revision.fieldKey]: revision.beforeValue };
+      expectedValues = { [revision.fieldKey]: revision.afterValue };
+      restoredFrom = revision.id;
+    } else if (isRecord(body.updates) && isRecord(body.expectedValues)) {
+      updates = body.updates;
+      expectedValues = body.expectedValues;
+    } else {
+      return NextResponse.json({ error: 'Page text updates are required.' }, { status: 400 });
+    }
     if (!isRecord(expectedValues) || !Object.keys(updates).every((key) => Object.prototype.hasOwnProperty.call(expectedValues, key))) {
       return NextResponse.json({ error: 'Reload the editor before saving page text.' }, { status: 400 });
     }
 
-    const values = await updateSiteContent(updates, Number(user.sub), expectedValues, user.name || user.email);
+    const values = await updateSiteContent(updates, Number(user.sub), expectedValues, user.name || user.email, restoredFrom);
     let refreshPending = false;
     try {
       revalidateTag(CACHE_TAG_SITE_CONTENT);
@@ -62,7 +96,7 @@ export async function POST(request: NextRequest) {
       refreshPending = true;
       console.error('[SITE CONTENT CACHE REFRESH]', error);
     }
-    return NextResponse.json({ values, refreshPending });
+    return NextResponse.json({ values, refreshPending, updatedKeys: Object.keys(updates) });
   } catch (error: any) {
     if (error instanceof SiteContentConflictError) {
       return NextResponse.json({ error: error.message }, { status: 409 });

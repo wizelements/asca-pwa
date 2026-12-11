@@ -18,6 +18,7 @@ describe('client-editable site content', () => {
     db = createClient({ url: `file:${dbPath}` });
     const migration = readFileSync(join(root, 'drizzle/0005_add_site_content.sql'), 'utf8');
     await db.executeMultiple(migration);
+    await db.executeMultiple(readFileSync(join(root, 'drizzle/0006_add_site_content_history.sql'), 'utf8'));
     process.env.TURSO_DATABASE_URL = `file:${dbPath}`;
     process.env.TURSO_AUTH_TOKEN = '';
     getDb.__testClient = db;
@@ -184,5 +185,115 @@ describe('client-editable site content', () => {
     assert.equal((await getSiteContent())[key], 'Route tested change');
     const audit = await db.execute("SELECT COUNT(*) AS count FROM activities WHERE user = 'Test officer'");
     assert.equal(Number(audit.rows[0].count), 2);
+  });
+
+  it('records field history, restores the prior value and rejects stale or unauthorized restores', async () => {
+    const { signToken, getPasswordVersion } = await import('../../lib/auth.ts');
+    const { getSiteContent } = await import('../../lib/site-content.ts');
+    const { GET, POST } = await import('../../app/api/site-content/route.ts');
+    const password = 'test-password-hash';
+    const makeToken = (sub, role, email) => signToken({
+      sub, role, email, name: 'Test officer', passwordVersion: getPasswordVersion(password),
+    });
+    const admin = await makeToken('1', 'admin', 'officer@example.com');
+    await db.execute({
+      sql: 'INSERT INTO users (id, email, password, name, role, is_active) VALUES (?, ?, ?, ?, ?, ?)',
+      args: [2, 'viewer@example.com', password, 'Viewer', 'viewer', 1],
+    });
+    const viewer = await makeToken('2', 'viewer', 'viewer@example.com');
+    const request = (method, token, body, query = '') => new Request(`http://localhost/api/site-content${query}`, {
+      method,
+      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+
+    assert.equal((await GET(request('GET', null, null, '?historyPage=about'))).status, 401);
+    const list = await GET(request('GET', viewer, null, '?historyPage=about'));
+    assert.equal(list.status, 200);
+    const entries = (await list.json()).history;
+    const saved = entries.find((entry) => entry.afterValue === 'Route tested change');
+    assert.ok(saved);
+    assert.equal(saved.beforeValue, 'Audited change');
+    assert.equal(saved.actorName, 'Test officer');
+    assert.equal((await POST(request('POST', viewer, { restoreRevisionId: saved.id }))).status, 403);
+
+    const restored = await POST(request('POST', admin, { restoreRevisionId: saved.id }));
+    assert.equal(restored.status, 200);
+    assert.equal((await getSiteContent())['about.hero.title'], 'Audited change');
+    const history = await GET(request('GET', admin, null, '?historyPage=about'));
+    const latest = (await history.json()).history[0];
+    assert.equal(latest.restoredFrom, saved.id);
+    assert.equal(latest.beforeValue, 'Route tested change');
+    assert.equal(latest.afterValue, 'Audited change');
+    assert.equal((await POST(request('POST', admin, { restoreRevisionId: saved.id }))).status, 409);
+    assert.equal((await getSiteContent())['about.hero.title'], 'Audited change');
+  });
+
+  it('rolls back the edit and audit if revision history cannot be written', async () => {
+    const { getSiteContent, updateSiteContent } = await import('../../lib/site-content.ts');
+    const key = 'about.hero.title';
+    const original = (await getSiteContent())[key];
+    const auditBefore = Number((await db.execute('SELECT COUNT(*) AS count FROM activities')).rows[0].count);
+    await db.execute(`CREATE TRIGGER reject_history BEFORE INSERT ON site_content_history
+      BEGIN SELECT RAISE(ABORT, 'synthetic history failure'); END`);
+    try {
+      await assert.rejects(() => updateSiteContent(
+        { [key]: 'Must roll back' }, 1, { [key]: original }, 'Test officer'
+      ), /synthetic history failure/);
+      assert.equal((await getSiteContent())[key], original);
+      assert.equal(Number((await db.execute('SELECT COUNT(*) AS count FROM activities')).rows[0].count), auditBefore);
+    } finally {
+      await db.execute('DROP TRIGGER reject_history');
+    }
+  });
+
+  it('preserves existing data when history migration is repeated and pages through older entries', async () => {
+    const { getSiteContent, listSiteContentHistory } = await import('../../lib/site-content.ts');
+    const key = 'about.hero.title';
+    const original = (await getSiteContent())[key];
+    const migration = readFileSync(join(root, 'drizzle/0006_add_site_content_history.sql'), 'utf8');
+    await db.executeMultiple(migration);
+    await db.executeMultiple(migration);
+    assert.equal((await getSiteContent())[key], original);
+    for (let index = 0; index < 55; index++) {
+      await db.execute({
+        sql: 'INSERT INTO site_content_history (field_key, before_value, after_value, actor_name) VALUES (?, ?, ?, ?)',
+        args: [key, `old ${index}`, `new ${index}`, 'Test officer'],
+      });
+    }
+    const first = await listSiteContentHistory([key]);
+    const second = await listSiteContentHistory([key], first[first.length - 1].id);
+    assert.equal(first.length, 50);
+    assert.ok(second.length >= 5);
+    assert.ok(second.every((entry) => entry.id < first[first.length - 1].id));
+    assert.equal(new Set([...first, ...second].map((entry) => entry.id)).size, first.length + second.length);
+  });
+
+  it('keeps existing content intact until the history migration has been applied', async () => {
+    const { getSiteContent, isSiteContentWritable, updateSiteContent } = await import('../../lib/site-content.ts');
+    const legacyPath = '/tmp/asca-site-content-legacy-test.db';
+    try { unlinkSync(legacyPath); } catch {}
+    const legacy = createClient({ url: `file:${legacyPath}` });
+    try {
+      await legacy.executeMultiple(readFileSync(join(root, 'drizzle/0005_add_site_content.sql'), 'utf8'));
+      await legacy.execute('CREATE TABLE activities (type TEXT, title TEXT, user TEXT, timestamp INTEGER)');
+      getDb.__testClient = legacy;
+      const key = 'about.hero.title';
+      const original = (await getSiteContent())[key];
+      assert.equal(await isSiteContentWritable(), false);
+      await assert.rejects(
+        () => updateSiteContent({ [key]: 'Premature edit' }, 1, { [key]: original }, 'Test officer'),
+        /has not been migrated/
+      );
+      assert.equal((await getSiteContent())[key], original);
+      await legacy.executeMultiple(readFileSync(join(root, 'drizzle/0006_add_site_content_history.sql'), 'utf8'));
+      assert.equal(await isSiteContentWritable(), true);
+      await updateSiteContent({ [key]: 'Safe edit' }, 1, { [key]: original }, 'Test officer');
+      assert.equal((await getSiteContent())[key], 'Safe edit');
+    } finally {
+      getDb.__testClient = db;
+      await legacy.close();
+      try { unlinkSync(legacyPath); } catch {}
+    }
   });
 });
