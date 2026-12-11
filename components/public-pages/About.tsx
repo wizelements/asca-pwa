@@ -19,7 +19,7 @@ export default async function About({ previewCopy }: { previewCopy?: SiteContent
 
   return (
     <>
-      <Header />
+      <Header previewCopy={previewCopy} />
       <main>
         <Hero
           image={hero.src}

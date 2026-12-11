@@ -1,5 +1,5 @@
 import { getPublishedSiteContent } from '@/lib/published-site-content';
-import { siteList, type SiteContentValues } from '@/lib/site-content';
+import { siteList, siteText, type SiteContentValues } from '@/lib/site-content';
 
 function parseOfficer(value: string) {
   const [title = '', name = '', flag = ''] = value.split('|').map((part) => part.trim());
@@ -26,7 +26,7 @@ export default async function OfficerList({ previewCopy }: { previewCopy?: SiteC
           <p className="mt-3 text-lg font-bold text-brand-fg-primary">{officer.name}</p>
           {officer.founding && (
             <p className="mt-2 text-xs uppercase tracking-[0.18em] text-brand-fg-muted">
-              Founding Member
+              {siteText(copy, 'about.officers.foundingLabel')}
             </p>
           )}
         </li>

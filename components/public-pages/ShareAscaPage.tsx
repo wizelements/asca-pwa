@@ -19,7 +19,7 @@ export default async function ShareAscaPage({ previewCopy }: { previewCopy?: Sit
 
   return (
     <>
-      <Header />
+      <Header previewCopy={previewCopy} />
       <main className="relative overflow-hidden bg-brand-bg-body">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-[32rem] bg-gradient-to-b from-brand-accent/15 via-brand-bg-soft/60 to-transparent"

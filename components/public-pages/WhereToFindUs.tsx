@@ -15,7 +15,7 @@ export default async function WhereToFindUs({ previewCopy }: { previewCopy?: Sit
 
   return (
     <>
-      <Header />
+      <Header previewCopy={previewCopy} />
       <main className="min-h-screen bg-brand-bg-body">
         <section className="py-12 md:py-16">
           <div className="container text-center">

@@ -53,7 +53,7 @@ export default async function Home({ previewCopy }: { previewCopy?: SiteContentV
 
   return (
     <>
-      <Header />
+      <Header previewCopy={previewCopy} />
       <main>
         <Hero
           image={hero.src}

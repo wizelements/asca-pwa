@@ -99,9 +99,9 @@ function LegacyGallery({
         <div className="container">
           <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Gallery' }]} />
           <div className="text-center">
-            <p className="section-label">{selectedCategory ? selectedCategory : 'Gallery'}</p>
+            <p className="section-label">{selectedCategory || siteText(copy, 'gallery.legacy.label')}</p>
             <h2 className="section-title">
-              {selectedCategory ? `${selectedCategory} Photos` : 'Captured Moments'}
+              {selectedCategory ? `${selectedCategory} Photos` : siteText(copy, 'gallery.legacy.title')}
             </h2>
           </div>
 
@@ -133,9 +133,9 @@ function LegacyGallery({
                 </div>
               ) : (
                 <PublicEmptyState
-                  title="No photos here yet"
-                  description="More moments from the ASCA community will be added soon."
-                  action={{ label: 'Back to home', href: '/' }}
+                  title={siteText(copy, 'gallery.legacy.emptyTitle')}
+                  description={siteText(copy, 'gallery.legacy.emptyBody')}
+                  action={{ label: siteText(copy, 'gallery.legacy.homeLabel'), href: '/' }}
                 />
               )}
             </div>
@@ -266,7 +266,7 @@ export default async function Gallery({ searchParams, previewCopy }: GalleryPage
   if (isPublicPreviewEnabled()) {
     return (
       <>
-        <Header />
+        <Header previewCopy={previewCopy} />
         <NewGallery selectedCategory={selectedCategory} page={page} previewCopy={previewCopy} />
         <Footer previewCopy={previewCopy} />
       </>
@@ -281,7 +281,7 @@ export default async function Gallery({ searchParams, previewCopy }: GalleryPage
 
   return (
     <>
-      <Header />
+      <Header previewCopy={previewCopy} />
       <LegacyGallery selectedCategory={selectedCategory} images={images} gallery={gallery} copy={copy} />
       <Footer previewCopy={previewCopy} />
     </>

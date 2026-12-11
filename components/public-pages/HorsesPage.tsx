@@ -22,20 +22,21 @@ export default async function HorsesPage({ searchParams, previewCopy }: HorsesPa
     // The primary navigation links to Our Horses even while the new gallery
     // system is being rolled out. Never send visitors to a broken 404 here,
     // and never expose draft or restricted horse profiles as a fallback.
+    const copy = previewCopy ?? await getPublishedSiteContent();
     return (
       <>
-        <Header />
+        <Header previewCopy={previewCopy} />
         <main>
           <section className="bg-brand-bg-subtle py-20">
             <div className="container max-w-3xl">
               <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'Horses' }]} />
-              <h1 className="mt-8 font-display text-4xl font-bold text-brand-fg-primary">Our Horses</h1>
+              <h1 className="mt-8 font-display text-4xl font-bold text-brand-fg-primary">{siteText(copy, 'horses.hero.title')}</h1>
               <p className="mt-5 text-lg text-brand-fg-secondary">
-                Individual horse profiles are not available on the website right now. We look forward to introducing more of the horses in our club.
+                {siteText(copy, 'horses.unavailable.body')}
               </p>
               <div className="mt-8 flex flex-wrap gap-4">
-                <Link href="/gallery" className="inline-flex min-h-11 items-center rounded-full bg-brand-forest px-6 py-3 font-semibold text-white transition hover:bg-brand-forest-muted">See club photos</Link>
-                <Link href="/get-involved" className="inline-flex min-h-11 items-center rounded-full border border-brand-border-subtle bg-brand-bg-elevated px-6 py-3 font-semibold text-brand-fg-primary transition hover:bg-brand-bg-soft">Get involved with ASCA</Link>
+                <Link href="/gallery" className="inline-flex min-h-11 items-center rounded-full bg-brand-forest px-6 py-3 font-semibold text-white transition hover:bg-brand-forest-muted">{siteText(copy, 'horses.unavailable.galleryLabel')}</Link>
+                <Link href="/get-involved" className="inline-flex min-h-11 items-center rounded-full border border-brand-border-subtle bg-brand-bg-elevated px-6 py-3 font-semibold text-brand-fg-primary transition hover:bg-brand-bg-soft">{siteText(copy, 'horses.unavailable.involvedLabel')}</Link>
               </div>
             </div>
           </section>
@@ -60,7 +61,7 @@ export default async function HorsesPage({ searchParams, previewCopy }: HorsesPa
 
   return (
     <>
-      <Header />
+      <Header previewCopy={previewCopy} />
       <main>
         <Hero
           image={heroImage.src}

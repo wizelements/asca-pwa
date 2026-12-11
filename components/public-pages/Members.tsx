@@ -31,7 +31,7 @@ export default async function Members({ previewCopy }: { previewCopy?: SiteConte
 
   return (
     <>
-      <Header />
+      <Header previewCopy={previewCopy} />
       <main>
         <Hero
           image={hero.src}

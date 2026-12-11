@@ -32,7 +32,7 @@ export default async function SupportAsca({ previewCopy }: { previewCopy?: SiteC
 
   return (
     <>
-      <Header />
+      <Header previewCopy={previewCopy} />
       <main>
         <Hero
           image={hero.src}

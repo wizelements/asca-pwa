@@ -320,6 +320,65 @@ test.describe('authenticated admin client workspace', () => {
     }
   });
 
+  test('shared copy changes reach the mobile menu and footer only after publish', async ({ page, browser }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    await markTourCompleteAndClose(page);
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const headerLabel = 'Our Club Story';
+    const footerLabel = 'Learn about our club';
+    const edits = { 'shared.header.nav.about': headerLabel, 'shared.footer.nav.about': footerLabel };
+    try {
+      await page.goto('/admin/content?page=shared');
+      await page.getByRole('textbox', { name: /^Header link to About/ }).fill(headerLabel);
+      await page.getByRole('textbox', { name: /^Footer link to About/ }).fill(footerLabel);
+      await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+      await expect(page.getByText('Draft saved.', { exact: false })).toBeVisible();
+
+      await guest.goto('/');
+      await guest.getByRole('button', { name: 'Open menu' }).click();
+      await expect(guest.locator('#mobile-menu').getByRole('link', { name: 'About', exact: true })).toHaveAttribute('href', '/about');
+      await expect(guest.locator('footer').getByRole('link', { name: 'About', exact: true })).toHaveAttribute('href', '/about');
+
+      await page.getByRole('button', { name: 'Preview draft' }).click();
+      const frame = page.frameLocator('iframe[title="Private preview of Shared Site Copy"]');
+      await expect(frame.locator('#mobile-menu').getByRole('link', { name: headerLabel })).toHaveAttribute('href', '/about');
+      await expect(frame.locator('footer').getByRole('link', { name: footerLabel })).toHaveAttribute('href', '/about');
+
+      await page.getByRole('button', { name: 'Publish draft' }).click();
+      await expect(page.getByText('Shared Site Copy text published.', { exact: false })).toBeVisible();
+      await guest.reload();
+      await guest.getByRole('button', { name: 'Open menu' }).click();
+      await expect(guest.locator('#mobile-menu').getByRole('link', { name: headerLabel })).toHaveAttribute('href', '/about');
+      await expect(guest.locator('footer').getByRole('link', { name: footerLabel })).toHaveAttribute('href', '/about');
+    } finally {
+      try {
+        const current = await page.request.get('/api/site-content');
+        const values = current.ok() ? (await current.json()).values : {};
+        const history = await page.request.get('/api/site-content?historyPage=shared');
+        const revisions = history.ok() ? (await history.json()).history : [];
+        for (const [fieldKey, copy] of Object.entries(edits)) {
+          if (values[fieldKey] === copy) {
+            const row = revisions.find((item: { fieldKey: string; afterValue: string }) =>
+              item.fieldKey === fieldKey && item.afterValue === copy);
+            expect(row).toBeTruthy();
+            expect((await page.request.post('/api/site-content', { data: { restoreRevisionId: row.id } })).ok()).toBeTruthy();
+          }
+        }
+        const stored = await page.request.get('/api/site-content?drafts=1');
+        const draft = stored.ok() && (await stored.json()).drafts.find((item: { pageId: string }) => item.pageId === 'shared');
+        if (draft) {
+          const response = await page.request.post('/api/site-content', {
+            data: { action: 'discardDraft', pageId: 'shared', version: draft.version },
+          });
+          expect(response.ok()).toBeTruthy();
+        }
+      } finally {
+        await guest.close();
+      }
+    }
+  });
+
   test('viewer signs in to read-only Page Text with write and other admin access denied', async ({ page }) => {
     await page.goto('/admin/login');
     await page.getByLabel('Email', { exact: true }).fill('e2e-viewer@example.com');

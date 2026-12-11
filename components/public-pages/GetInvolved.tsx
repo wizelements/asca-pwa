@@ -44,7 +44,7 @@ export default async function GetInvolved({ previewCopy }: { previewCopy?: SiteC
 
   return (
     <>
-      <Header />
+      <Header previewCopy={previewCopy} />
       <main>
         <Hero
           image={hero.src}

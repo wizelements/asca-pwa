@@ -1,3 +1,5 @@
+import { FOOTER_LINKS, NAV_LINKS } from '@/lib/content/site';
+
 export type SiteContentFieldType = 'text' | 'textarea' | 'list';
 
 export interface SiteContentFieldDefinition {
@@ -155,6 +157,7 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
       {
         label: 'Officer roster',
         fields: [
+          text('about.officers.foundingLabel', 'Founding member label', 'Founding Member', 60),
           list(
             'about.officers.items',
             'Officers',
@@ -389,6 +392,11 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('gallery.hero.subtitle', 'Hero subtitle', 'Albums from ASCA events and activities', 260),
           text('gallery.empty.title', 'Empty-state title', 'No albums yet', 100),
           area('gallery.empty.body', 'Empty-state body', 'New albums from ASCA events and activities will appear here.', 320),
+          text('gallery.legacy.label', 'Classic gallery eyebrow', 'Gallery', 60),
+          text('gallery.legacy.title', 'Classic gallery heading', 'Captured Moments', 100),
+          text('gallery.legacy.emptyTitle', 'Classic gallery empty heading', 'No photos here yet', 100),
+          area('gallery.legacy.emptyBody', 'Classic gallery empty message', 'More moments from the ASCA community will be added soon.', 320),
+          text('gallery.legacy.homeLabel', 'Classic gallery home link', 'Back to home', 60),
         ],
       },
       {
@@ -413,6 +421,9 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('horses.hero.subtitle', 'Hero subtitle', 'Meet the heart of ASCA', 260),
           text('horses.empty.title', 'Empty-state title', 'No horse profiles yet', 100),
           area('horses.empty.body', 'Empty-state body', 'Check back soon to meet the horses at the heart of ASCA.', 320),
+          area('horses.unavailable.body', 'Profiles unavailable message', 'Individual horse profiles are not available on the website right now. We look forward to introducing more of the horses in our club.', 320),
+          text('horses.unavailable.galleryLabel', 'Profiles unavailable gallery link', 'See club photos', 75),
+          text('horses.unavailable.involvedLabel', 'Profiles unavailable get involved link', 'Get involved with ASCA', 75),
         ],
       },
       {
@@ -490,8 +501,19 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
     id: 'shared',
     label: 'Shared Site Copy',
     publicPath: '/',
-    description: 'Footer and contact copy reused across the website.',
+    description: 'Navigation labels, branding, and footer copy reused across the website. Navigation destinations are fixed.',
     sections: [
+      {
+        label: 'Header',
+        fields: [
+          text('shared.header.shortName', 'Short club name', 'ASCA', 14),
+          text('shared.header.clubName', 'Full club name', 'Atlanta Saddle Club Association', 70),
+          ...NAV_LINKS.map(({ id, label }) => text(`shared.header.nav.${id}`, `Header link to ${label}`, label, 36)),
+          text('shared.header.shareLabel', 'Mobile Share label', 'Share ASCA', 36),
+          text('shared.header.shareHint', 'Mobile Share hint', 'QR · Share →', 36),
+          text('shared.header.follow', 'Mobile social heading', 'Follow ASCA', 36),
+        ],
+      },
       {
         label: 'Footer contact',
         fields: [
@@ -499,6 +521,7 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('shared.footer.contactBody', 'Contact introduction', "Questions about ASCA, membership, or our events? Send us a message and we'll be in touch.", 400),
           text('shared.footer.quickLinksTitle', 'Quick links heading', 'Quick Links', 80),
           text('shared.footer.followTitle', 'Social heading', 'Follow Us', 80),
+          ...FOOTER_LINKS.map(({ id, label }) => text(`shared.footer.nav.${id}`, `Footer link to ${label}`, label, 55)),
         ],
       },
     ],

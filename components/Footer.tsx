@@ -52,7 +52,7 @@ export default async function Footer({ previewCopy }: { previewCopy?: SiteConten
                     href={link.href}
                     className="text-sm text-brand-fg-secondary transition-colors hover:text-brand-forest"
                   >
-                    {link.label}
+                    {siteText(copy, `shared.footer.nav.${link.id}`)}
                   </Link>
                 </li>
               ))}
