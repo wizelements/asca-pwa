@@ -44,6 +44,13 @@ export const siteContentHistory = sqliteTable('site_content_history', {
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
 });
 
+export const siteContentDrafts = sqliteTable('site_content_drafts', {
+  editorId: integer('editor_id').notNull(),
+  pageId: text('page_id').notNull(),
+  version: text('version').notNull(),
+  changes: text('changes').notNull(),
+}, (table) => [primaryKey({ columns: [table.editorId, table.pageId] })]);
+
 export const theme = sqliteTable('theme', {
   id: integer('id').primaryKey(),
   colors: text('colors', { mode: 'json' }).notNull().default(

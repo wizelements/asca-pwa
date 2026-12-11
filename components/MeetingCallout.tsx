@@ -1,7 +1,8 @@
-import { getCachedSiteContent, siteText } from '@/lib/site-content';
+import { getPublishedSiteContent } from '@/lib/published-site-content';
+import { siteText, type SiteContentValues } from '@/lib/site-content';
 
-export default async function MeetingCallout() {
-  const copy = await getCachedSiteContent();
+export default async function MeetingCallout({ previewCopy }: { previewCopy?: SiteContentValues } = {}) {
+  const copy = previewCopy ?? await getPublishedSiteContent();
   return (
     <div className="rounded-2xl border border-brand-forest/20 bg-brand-forest px-6 py-6 text-center text-white shadow-sm md:px-10">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-accent">

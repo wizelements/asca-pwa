@@ -1,9 +1,10 @@
 import Link from 'next/link';
 
-import { getCachedSiteContent, siteText } from '@/lib/site-content';
+import { getPublishedSiteContent } from '@/lib/published-site-content';
+import { siteText, type SiteContentValues } from '@/lib/site-content';
 
-export default async function ConnectLearnGiveCards() {
-  const copy = await getCachedSiteContent();
+export default async function ConnectLearnGiveCards({ previewCopy }: { previewCopy?: SiteContentValues } = {}) {
+  const copy = previewCopy ?? await getPublishedSiteContent();
   const cards = [
     {
       title: siteText(copy, 'home.connect.title'),
@@ -19,7 +20,7 @@ export default async function ConnectLearnGiveCards() {
       title: siteText(copy, 'home.give.title'),
       label: siteText(copy, 'home.give.label'),
       body: siteText(copy, 'home.give.body'),
-      href: '/support-asca',
+      href: siteText(copy, 'home.give.link'),
       cta: siteText(copy, 'home.give.cta'),
     },
   ];

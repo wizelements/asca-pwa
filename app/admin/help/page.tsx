@@ -50,7 +50,7 @@ const sections = [
     label: 'Monthly meeting',
     href: '/admin/meeting',
     purpose: 'The recurring club meeting location, street address, schedule, and start time.',
-    workflow: 'Open Monthly meeting from Dashboard, update the details, save, then confirm the homepage and About page display the new information.',
+    workflow: 'Open Monthly meeting from Dashboard, update the details, save a draft, preview and publish it, then confirm the homepage and About page.',
     publicEffect: 'Updates the recurring meeting callout on the homepage and About page, but does not automatically edit an independent Event Calendar entry.',
   },
   {
@@ -111,7 +111,7 @@ const taskRecipes = [
   },
   {
     title: 'Move the monthly meeting',
-    steps: 'Dashboard → Change monthly meeting location → update venue and address → Save monthly meeting → Check homepage and About page. If an independent calendar event exists, update it separately in Events.',
+    steps: 'Dashboard → Change monthly meeting location → update venue and address → Save draft → Preview draft → Publish draft → Check homepage and About page. Update individual calendar listings in Events.',
   },
   {
     title: 'Add or change an event',

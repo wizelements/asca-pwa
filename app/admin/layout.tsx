@@ -17,7 +17,7 @@ export default function AdminLayout({
   }
 
   return (
-    <AdminGuard requiredRole="editor">
+    <AdminGuard requiredRole={pathname === '/admin/content' ? 'viewer' : 'editor'}>
       <ToastProvider>
         <AdminShell activeHref={pathname}>{children}</AdminShell>
       </ToastProvider>

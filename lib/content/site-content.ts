@@ -1,4 +1,6 @@
-export type SiteContentFieldType = 'text' | 'textarea' | 'list';
+import { FOOTER_LINKS, NAV_LINKS } from '@/lib/content/site';
+
+export type SiteContentFieldType = 'text' | 'textarea' | 'list' | 'link';
 
 export interface SiteContentFieldDefinition {
   key: string;
@@ -38,6 +40,15 @@ const area = (
   help?: string
 ): SiteContentFieldDefinition => ({ key, label, type: 'textarea', defaultValue, maxLength, help });
 
+const link = (key: string, label: string, defaultValue: string): SiteContentFieldDefinition => ({
+  key,
+  label,
+  type: 'link',
+  defaultValue,
+  maxLength: 240,
+  help: 'Use a public ASCA website path such as /about or /#contact.',
+});
+
 const list = (
   key: string,
   label: string,
@@ -57,8 +68,11 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
         label: 'Primary actions',
         fields: [
           text('home.cta.meeting', 'Meeting button', 'Attend a Meeting', 50),
+          link('home.cta.meetingLink', 'Meeting button destination', '/where-to-find-us'),
           text('home.cta.member', 'Member button', 'Become a Member', 50),
+          link('home.cta.memberLink', 'Member button destination', '/members'),
           text('home.cta.support', 'Support button', 'Support ASCA', 50),
+          link('home.cta.supportLink', 'Support button destination', '/support-asca'),
         ],
       },
       {
@@ -81,6 +95,7 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('home.give.label', 'Give label', 'Serving our community', 100),
           area('home.give.body', 'Give body', 'Our club believes in giving back to the community. Funds raised through our events help us provide educational opportunities, support local initiatives, and create meaningful experiences for both the young and the young at heart. Together, we strive to make a positive impact. We welcome your donations to support our efforts.', 900),
           text('home.give.cta', 'Give button', 'Donate', 50),
+          link('home.give.link', 'Give button destination', '/support-asca'),
         ],
       },
       {
@@ -89,6 +104,7 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('home.activities.title', 'Heading', 'Our Latest Activities', 100),
           area('home.activities.body', 'Supporting text', "From trail rides to community outreach, here's a glimpse of how ASCA stays active across metro Atlanta and beyond.", 350),
           text('home.activities.cta', 'Gallery button', 'View Full Gallery', 50),
+          link('home.activities.link', 'Gallery button destination', '/gallery'),
         ],
       },
       {
@@ -106,6 +122,14 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('home.final.title', 'Heading', 'Ready to Get Involved?', 100),
           area('home.final.body', 'Supporting text', 'Attend a meeting, join the club, volunteer, or support ASCA today.', 300),
           text('home.final.cta', 'Button', 'Get Involved', 50),
+          link('home.final.link', 'Button destination', '/get-involved'),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.home.title', 'Search title', "Atlanta Saddle Club Association | We Ride To Inspire", 120),
+          area('seo.home.description', 'Search description', "Atlanta Saddle Club Association promotes horsemanship, fellowship, education, community service, and equestrian experiences across metro Atlanta.", 320),
         ],
       },
     ],
@@ -148,6 +172,7 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
       {
         label: 'Officer roster',
         fields: [
+          text('about.officers.foundingLabel', 'Founding member label', 'Founding Member', 60),
           list(
             'about.officers.items',
             'Officers',
@@ -172,6 +197,14 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('about.join.title', 'Heading', 'Become a Member', 100),
           area('about.join.body', 'Body', 'If you would like to become a member, please plan to attend one of our club meetings or activities and events so that you can meet our members and learn more about ASCA.', 700),
           text('about.join.cta', 'Button', 'Get Involved', 50),
+          link('about.join.link', 'Button destination', '/get-involved'),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.about.title', 'Search title', "About ASCA | Atlanta Saddle Club Association", 120),
+          area('seo.about.description', 'Search description', "Atlanta Saddle Club Association (ASCA) is Atlanta's premiere saddle club, sponsoring trail rides, riding lessons, camp outs, and community activities since 2020.", 320),
         ],
       },
     ],
@@ -211,11 +244,18 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
         fields: [
           text('members.facts.label', 'Eyebrow', 'By the Numbers', 60),
           text('members.facts.title', 'Heading', 'Fun Facts About Our Club', 100),
+          text('members.fact.yearsLabel', 'Years in operation label', 'Years in operation', 80),
           text('members.fact.years', 'Years in operation', '6', 80),
+          text('members.fact.countLabel', 'Active member count label', 'Members', 80),
+          text('members.fact.trailsLabel', 'Trail rides completed label', 'Trail rides completed', 80),
           text('members.fact.trails', 'Trail rides completed', 'ASCA Hosted - 5 and has attended dozens across the Southeast', 220),
+          text('members.fact.paradesLabel', 'Parades completed label', 'Parades completed', 80),
           text('members.fact.parades', 'Parades completed', '10', 80),
+          text('members.fact.givingLabel', 'Community giving label', 'Community giving', 80),
           area('members.fact.giving', 'Community giving', 'Volunteering at local food banks and Mobile Showers Atlanta, and completing donation drives to help the homeless', 500),
+          text('members.fact.festivalLabel', 'Heritage Festival label', 'Black Cowboy Heritage Festival', 80),
           text('members.fact.festival', 'Black Cowboy Heritage Festival', 'Established in 2026', 160),
+          text('members.fact.totsLabel', 'Trots for Tots label', 'Trots for Tots Breakfast with Santa', 80),
           area('members.fact.tots', 'Trots for Tots Breakfast with Santa', '4 — collecting toys for families in need during the holidays', 300),
         ],
       },
@@ -225,8 +265,17 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('members.final.title', 'Heading', 'Interested in Learning More?', 100),
           area('members.final.body', 'Body', "We'd love to meet you. Whether you're an experienced rider, new to horses, or simply looking for a welcoming community, we invite you to join us at an upcoming meeting or event.", 600),
           text('members.final.eventsCta', 'Events button', 'Event Calendar', 50),
+          link('members.final.eventsLink', 'Events button destination', '/where-to-find-us'),
           text('members.final.shareCta', 'Share button', 'Share ASCA', 50),
+          link('members.final.shareLink', 'Share button destination', '/share'),
           text('members.final.applyCta', 'Application button', 'ASCA Membership Application', 70),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.members.title', 'Search title', "Meet Our Members | ASCA", 120),
+          area('seo.members.description', 'Search description', "Meet the members of the Atlanta Saddle Club Association — trail riders, horse owners, families, and horse lovers united by a passion for horses and community.", 320),
         ],
       },
     ],
@@ -256,12 +305,15 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('involved.event.title', 'Event title', 'Attend an Event', 80),
           area('involved.event.body', 'Event body', 'From trail rides and educational programs to community outreach and special events, there are many opportunities to participate throughout the year.', 500),
           text('involved.event.cta', 'Event button', 'Event Calendar', 60),
+          link('involved.event.link', 'Event button destination', '/where-to-find-us'),
           text('involved.volunteer.title', 'Volunteer title', 'Volunteer', 80),
           area('involved.volunteer.body', 'Volunteer body', 'Help support our events, youth programs, fundraising efforts, and community service projects.', 450),
           text('involved.volunteer.cta', 'Volunteer button', 'Contact Us', 60),
+          link('involved.volunteer.link', 'Volunteer button destination', '/#contact'),
           text('involved.partner.title', 'Partner title', 'Partner With Us', 80),
           area('involved.partner.body', 'Partner body', 'Businesses, organizations, and community leaders can support our mission through sponsorships and partnerships.', 450),
           text('involved.partner.cta', 'Partner button', 'Support ASCA', 60),
+          link('involved.partner.link', 'Partner button destination', '/support-asca'),
         ],
       },
       {
@@ -269,6 +321,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
         fields: [
           text('involved.application.title', 'Application heading', 'ASCA Membership Application', 100),
           area('involved.final.body', 'Closing text', 'Ready to get started? Complete our membership application or contact us to learn more.', 350),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.get-involved.title', 'Search title', "Get Involved | ASCA", 120),
+          area('seo.get-involved.description', 'Search description', "There's a place for everyone at the Atlanta Saddle Club Association — become a member, attend an event, volunteer, or partner with us.", 320),
         ],
       },
     ],
@@ -316,6 +375,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('support.final.body', 'Closing thank-you', 'Thank you for supporting the Atlanta Saddle Club Association and helping us make a difference both in and out of the saddle.', 450),
         ],
       },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.support.title', 'Search title', "Support ASCA | Atlanta Saddle Club Association", 120),
+          area('seo.support.description', 'Search description', "Support the Atlanta Saddle Club Association. Your contributions fund horsemanship education, community outreach, and equestrian experiences across metro Atlanta.", 320),
+        ],
+      },
     ],
   },
   {
@@ -330,6 +396,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('calendar.label', 'Eyebrow', "Where You'll Find ASCA", 80),
           text('calendar.title', 'Heading', 'Event Calendar', 100),
           area('calendar.body', 'Body', 'Find upcoming ASCA meetings, hosted events, trail rides, parades, and community outreach activities.', 450),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.calendar.title', 'Search title', "Event Calendar | ASCA", 120),
+          area('seo.calendar.description', 'Search description', "Find upcoming Atlanta Saddle Club Association meetings, rides, outreach events, and community activities.", 320),
         ],
       },
     ],
@@ -347,6 +420,19 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('gallery.hero.subtitle', 'Hero subtitle', 'Albums from ASCA events and activities', 260),
           text('gallery.empty.title', 'Empty-state title', 'No albums yet', 100),
           area('gallery.empty.body', 'Empty-state body', 'New albums from ASCA events and activities will appear here.', 320),
+          text('gallery.legacy.label', 'Classic gallery eyebrow', 'Gallery', 60),
+          text('gallery.legacy.title', 'Classic gallery heading', 'Captured Moments', 100),
+          text('gallery.legacy.emptyTitle', 'Classic gallery empty heading', 'No photos here yet', 100),
+          area('gallery.legacy.emptyBody', 'Classic gallery empty message', 'More moments from the ASCA community will be added soon.', 320),
+          text('gallery.legacy.homeLabel', 'Classic gallery home link', 'Back to home', 60),
+          link('gallery.legacy.homeLink', 'Classic gallery empty button destination', '/'),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.gallery.title', 'Search title', "Photo Gallery | ASCA", 120),
+          area('seo.gallery.description', 'Search description', "Photos from ASCA events, trail rides, and community activities. See our horses, riders, and members in action.", 320),
         ],
       },
     ],
@@ -364,6 +450,18 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('horses.hero.subtitle', 'Hero subtitle', 'Meet the heart of ASCA', 260),
           text('horses.empty.title', 'Empty-state title', 'No horse profiles yet', 100),
           area('horses.empty.body', 'Empty-state body', 'Check back soon to meet the horses at the heart of ASCA.', 320),
+          area('horses.unavailable.body', 'Profiles unavailable message', 'Individual horse profiles are not available on the website right now. We look forward to introducing more of the horses in our club.', 320),
+          text('horses.unavailable.galleryLabel', 'Profiles unavailable gallery link', 'See club photos', 75),
+          link('horses.unavailable.galleryLink', 'Profiles unavailable gallery destination', '/gallery'),
+          text('horses.unavailable.involvedLabel', 'Profiles unavailable get involved link', 'Get involved with ASCA', 75),
+          link('horses.unavailable.involvedLink', 'Profiles unavailable get involved destination', '/get-involved'),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.horses.title', 'Search title', "Our Horses | ASCA", 120),
+          area('seo.horses.description', 'Search description', "Meet the horses of the Atlanta Saddle Club Association.", 320),
         ],
       },
     ],
@@ -403,22 +501,48 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('share.step3.body', 'Step 3 body', 'Add ASCA to your home screen so the share center is always close by.', 240),
         ],
       },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.share.title', 'Search title', "Share ASCA | Atlanta Saddle Club Association", 120),
+          area('seo.share.description', 'Search description', "Share the Atlanta Saddle Club Association website, scan the official QR code, or install ASCA on your phone.", 320),
+        ],
+      },
+    ],
+  },
+  {
+    id: 'meeting',
+    label: 'Monthly Meeting',
+    publicPath: '/',
+    description: 'Recurring meeting details shown on the homepage and About page.',
+    sections: [
+      {
+        label: 'Monthly meeting',
+        fields: [
+          text('shared.meeting.label', 'Callout label', 'Join Us in Person', 80),
+          text('shared.meeting.cadence', 'Cadence', '1st Wednesday of each month', 100, 'Example: first Wednesday of every month.'),
+          text('shared.meeting.time', 'Time', '7:00pm', 40),
+          text('shared.meeting.venue', 'Venue', 'Piccadilly', 100, 'The name of the meeting place.'),
+          text('shared.meeting.address', 'Address', '2449 Godby Road, College Park, GA 30349', 180, 'Include street address, city, state, and ZIP code.'),
+        ],
+      },
     ],
   },
   {
     id: 'shared',
     label: 'Shared Site Copy',
     publicPath: '/',
-    description: 'Meeting information and footer/contact copy reused across the website.',
+    description: 'Navigation labels, branding, and footer copy reused across the website. Navigation destinations are fixed.',
     sections: [
       {
-        label: 'Monthly meeting',
+        label: 'Header',
         fields: [
-          text('shared.meeting.label', 'Callout label', 'Join Us in Person', 80),
-          text('shared.meeting.cadence', 'Cadence', '1st Wednesday of each month', 100),
-          text('shared.meeting.time', 'Time', '7:00pm', 40),
-          text('shared.meeting.venue', 'Venue', 'Piccadilly', 100),
-          text('shared.meeting.address', 'Address', '2449 Godby Road, College Park, GA 30349', 180),
+          text('shared.header.shortName', 'Short club name', 'ASCA', 14),
+          text('shared.header.clubName', 'Full club name', 'Atlanta Saddle Club Association', 70),
+          ...NAV_LINKS.map(({ id, label }) => text(`shared.header.nav.${id}`, `Header link to ${label}`, label, 36)),
+          text('shared.header.shareLabel', 'Mobile Share label', 'Share ASCA', 36),
+          text('shared.header.shareHint', 'Mobile Share hint', 'QR · Share →', 36),
+          text('shared.header.follow', 'Mobile social heading', 'Follow ASCA', 36),
         ],
       },
       {
@@ -428,6 +552,7 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('shared.footer.contactBody', 'Contact introduction', "Questions about ASCA, membership, or our events? Send us a message and we'll be in touch.", 400),
           text('shared.footer.quickLinksTitle', 'Quick links heading', 'Quick Links', 80),
           text('shared.footer.followTitle', 'Social heading', 'Follow Us', 80),
+          ...FOOTER_LINKS.map(({ id, label }) => text(`shared.footer.nav.${id}`, `Footer link to ${label}`, label, 55)),
         ],
       },
     ],
