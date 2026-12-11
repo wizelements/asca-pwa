@@ -84,7 +84,7 @@ export default async function About({ previewCopy }: { previewCopy?: SiteContent
               {siteText(copy, 'shared.meeting.venue')}, {siteText(copy, 'shared.meeting.address')}.
             </p>
             <Link
-              href="/get-involved"
+              href={siteText(copy, 'about.join.link')}
               className="btn-accent mt-8 inline-flex"
             >
               {siteText(copy, 'about.join.cta')}

@@ -85,6 +85,20 @@ describe('client-editable site content', () => {
     );
   });
 
+  it('accepts only public ASCA site paths for editable buttons', async () => {
+    const { validateSiteContentUpdates } = await import('../../lib/site-content.ts');
+    const key = 'members.final.eventsLink';
+    for (const path of ['/about', '/#contact', '/gallery/example-album', '/gallery?category=Show%20Photos']) {
+      assert.equal(validateSiteContentUpdates({ [key]: path })[0].value, path);
+    }
+    for (const path of [
+      '/admin', '/gallery/../../admin', '/%2Foutside.example', '/%5coutside.example',
+      '//outside.example', '/\\outside.example', 'https://outside.example', 'javascript:alert(1)',
+    ]) {
+      assert.throws(() => validateSiteContentUpdates({ [key]: path }), /must be a public ASCA website path/);
+    }
+  });
+
   it('does not persist valid fields when the same request contains an invalid field', async () => {
     const { getSiteContent, updateSiteContent } = await import('../../lib/site-content.ts');
     const beforeValues = await getSiteContent();

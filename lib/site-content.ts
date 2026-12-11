@@ -7,11 +7,19 @@ import { getDb, withTransaction } from '@/lib/db';
 import { logActivity } from '@/lib/db/queries';
 import {
   SITE_CONTENT_FIELD_MAP,
+  SITE_CONTENT_PAGES,
   getDefaultSiteContent,
   type SiteContentFieldDefinition,
 } from '@/lib/content/site-content';
 
 export type SiteContentValues = Record<string, string | string[]>;
+const publicDestinationPaths = new Set(SITE_CONTENT_PAGES.map(({ publicPath }) => publicPath));
+
+function isPublicContentLink(value: string): boolean {
+  if (!/^\/(?!\/)/.test(value) || /[\\\s\p{Cc}]|%(?:2f|5c|0[0-9a-f]|1[0-9a-f]|7f)/iu.test(value)) return false;
+  const pathname = new URL(value, 'https://asca.invalid').pathname.replace(/\/$/, '') || '/';
+  return publicDestinationPaths.has(pathname) || /^\/(gallery|horses)\/[a-z0-9-]+$/i.test(pathname);
+}
 
 export interface SiteContentHistoryEntry {
   id: number;
@@ -147,6 +155,9 @@ function validateValue(field: SiteContentFieldDefinition, value: unknown): strin
   const cleaned = value.trim();
   if (!cleaned) throw new Error(`${field.label} cannot be blank.`);
   if (containsMarkup(cleaned)) throw new Error(`${field.label} must be plain text without HTML.`);
+  if (field.type === 'link' && !isPublicContentLink(cleaned)) {
+    throw new Error(`${field.label} must be a public ASCA website path.`);
+  }
   if (cleaned.length > field.maxLength) {
     throw new Error(`${field.label} must be ${field.maxLength} characters or fewer.`);
   }

@@ -67,13 +67,13 @@ export default async function Home({ previewCopy }: { previewCopy?: SiteContentV
           <div className="container max-w-4xl">
             <MeetingCallout previewCopy={previewCopy} />
             <div className="mt-8 flex flex-col flex-wrap items-center justify-center gap-4 sm:flex-row">
-              <Link href="/where-to-find-us" className="btn-primary">
+              <Link href={siteText(copy, 'home.cta.meetingLink')} className="btn-primary">
                 {siteText(copy, 'home.cta.meeting')}
               </Link>
-              <Link href="/members" className="btn-secondary">
+              <Link href={siteText(copy, 'home.cta.memberLink')} className="btn-secondary">
                 {siteText(copy, 'home.cta.member')}
               </Link>
-              <Link href="/support-asca" className="btn-accent">
+              <Link href={siteText(copy, 'home.cta.supportLink')} className="btn-accent">
                 {siteText(copy, 'home.cta.support')}
               </Link>
             </div>
@@ -142,7 +142,7 @@ export default async function Home({ previewCopy }: { previewCopy?: SiteContentV
                   })}
             </div>
             <div className="mt-10 text-center">
-              <Link href="/gallery" className="btn-secondary">
+              <Link href={siteText(copy, 'home.activities.link')} className="btn-secondary">
                 {siteText(copy, 'home.activities.cta')}
               </Link>
             </div>
@@ -172,7 +172,7 @@ export default async function Home({ previewCopy }: { previewCopy?: SiteContentV
               {siteText(copy, 'home.final.body')}
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-4">
-              <Link href="/get-involved" className="btn-secondary border-white text-white hover:bg-white/10">
+              <Link href={siteText(copy, 'home.final.link')} className="btn-secondary border-white text-white hover:bg-white/10">
                 {siteText(copy, 'home.final.cta')}
               </Link>
             </div>

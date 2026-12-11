@@ -17,13 +17,13 @@ export default async function Members({ previewCopy }: { previewCopy?: SiteConte
     previewCopy ?? getPublishedSiteContent(),
   ]);
   const publicFacts = [
-    { label: 'Years in operation', value: siteText(copy, 'members.fact.years') },
-    { label: 'Members', value: activeMemberCount !== null ? String(activeMemberCount) : '—' },
-    { label: 'Trail rides completed', value: siteText(copy, 'members.fact.trails') },
-    { label: 'Parades completed', value: siteText(copy, 'members.fact.parades') },
-    { label: 'Community giving', value: siteText(copy, 'members.fact.giving') },
-    { label: 'Black Cowboy Heritage Festival', value: siteText(copy, 'members.fact.festival') },
-    { label: 'Trots for Tots Breakfast with Santa', value: siteText(copy, 'members.fact.tots') },
+    { label: siteText(copy, 'members.fact.yearsLabel'), value: siteText(copy, 'members.fact.years') },
+    { label: siteText(copy, 'members.fact.countLabel'), value: activeMemberCount !== null ? String(activeMemberCount) : '—' },
+    { label: siteText(copy, 'members.fact.trailsLabel'), value: siteText(copy, 'members.fact.trails') },
+    { label: siteText(copy, 'members.fact.paradesLabel'), value: siteText(copy, 'members.fact.parades') },
+    { label: siteText(copy, 'members.fact.givingLabel'), value: siteText(copy, 'members.fact.giving') },
+    { label: siteText(copy, 'members.fact.festivalLabel'), value: siteText(copy, 'members.fact.festival') },
+    { label: siteText(copy, 'members.fact.totsLabel'), value: siteText(copy, 'members.fact.tots') },
   ];
   const hero = getManagedImage(images, 'members.hero');
   const communityOne = getManagedImage(images, 'members.community.1');
@@ -120,10 +120,10 @@ export default async function Members({ previewCopy }: { previewCopy?: SiteConte
               {siteText(copy, 'members.final.body')}
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-4">
-              <Link href="/where-to-find-us" className="btn-accent">
+              <Link href={siteText(copy, 'members.final.eventsLink')} className="btn-accent">
                 {siteText(copy, 'members.final.eventsCta')}
               </Link>
-              <Link href="/share" className="btn-secondary border-white text-white hover:bg-white/10">
+              <Link href={siteText(copy, 'members.final.shareLink')} className="btn-secondary border-white text-white hover:bg-white/10">
                 {siteText(copy, 'members.final.shareCta')}
               </Link>
               <a

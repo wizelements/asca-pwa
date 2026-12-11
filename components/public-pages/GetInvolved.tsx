@@ -25,19 +25,19 @@ export default async function GetInvolved({ previewCopy }: { previewCopy?: SiteC
       title: siteText(copy, 'involved.event.title'),
       body: siteText(copy, 'involved.event.body'),
       cta: siteText(copy, 'involved.event.cta'),
-      href: '/where-to-find-us',
+      href: siteText(copy, 'involved.event.link'),
     },
     {
       title: siteText(copy, 'involved.volunteer.title'),
       body: siteText(copy, 'involved.volunteer.body'),
       cta: siteText(copy, 'involved.volunteer.cta'),
-      href: '/#contact',
+      href: siteText(copy, 'involved.volunteer.link'),
     },
     {
       title: siteText(copy, 'involved.partner.title'),
       body: siteText(copy, 'involved.partner.body'),
       cta: siteText(copy, 'involved.partner.cta'),
-      href: '/support-asca',
+      href: siteText(copy, 'involved.partner.link'),
     },
   ];
   const hero = getManagedImage(images, 'getInvolved.hero');

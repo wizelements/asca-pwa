@@ -404,9 +404,10 @@ export default function PageTextEditor({ fixedPageId }: { fixedPageId?: 'meeting
                       return (
                         <label key={field.key} className="block">
                           <span className="text-sm font-semibold text-admin-fg-secondary">{field.label}</span>
-                          {field.type === 'text' ? (
+                          {field.type === 'text' || field.type === 'link' ? (
                             <input
                               type="text"
+                              inputMode={field.type === 'link' ? 'url' : undefined}
                               value={display}
                               maxLength={field.maxLength}
                               disabled={!canWrite || Boolean(savingPage)}

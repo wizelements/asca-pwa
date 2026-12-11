@@ -244,25 +244,31 @@ test.describe('authenticated admin client workspace', () => {
     await signIn(page);
     const key = 'members.hero.subtitle';
     const titleKey = 'seo.members.title';
+    const linkKey = 'members.final.eventsLink';
     const originalValues = (await (await page.request.get('/api/site-content')).json()).values;
     const original = originalValues[key];
     const originalTitle = originalValues[titleKey];
+    const originalLink = originalValues[linkKey];
     const changed = `SyntheticHistory${Date.now()}${'X'.repeat(110)}`;
     const draftTitle = `Synthetic search title for members ${Date.now()}`;
+    const draftLink = '/gallery?category=fixture-trails';
     try {
       await page.goto('/admin/content?page=members');
       await page.getByRole('textbox', { name: /^Subtitle\b/ }).first().fill(changed);
       await page.getByRole('textbox', { name: /^Search title\b/ }).fill(draftTitle);
+      await page.getByRole('textbox', { name: /^Events button destination\b/ }).fill(draftLink);
       await page.getByRole('button', { name: 'Save draft', exact: true }).click();
       await expect(page.getByText('Draft saved.', { exact: false })).toBeVisible();
       await page.reload();
       await expect(page.getByRole('textbox', { name: /^Subtitle\b/ }).first()).toHaveValue(changed);
       expect(await (await page.request.get('/members')).text()).not.toContain(changed);
       expect(await (await page.request.get('/members')).text()).not.toContain(draftTitle);
+      expect(await (await page.request.get('/members')).text()).not.toContain(`href="${draftLink}"`);
       await page.getByRole('button', { name: 'Preview draft' }).click();
       const frame = page.frameLocator('iframe[title="Private preview of Meet ASCA"]');
       await expect(frame.getByRole('heading', { name: 'Meet Our Members', level: 1 })).toBeVisible();
       await expect(frame.getByText(changed, { exact: true })).toBeVisible();
+      await expect(frame.getByRole('main').getByRole('link', { name: 'Event Calendar', exact: true })).toHaveAttribute('href', draftLink);
       const src = await page.locator('iframe[title="Private preview of Meet ASCA"]').getAttribute('src');
       const guest = await browser.newContext();
       try {
@@ -279,7 +285,7 @@ test.describe('authenticated admin client workspace', () => {
       await expect(page.getByText('Meet ASCA text published.', { exact: false })).toBeVisible();
       await expect.poll(async () => {
         const html = await (await page.request.get('/members')).text();
-        return html.includes(changed) && html.includes(`<title>${draftTitle}</title>`);
+        return html.includes(changed) && html.includes(`<title>${draftTitle}</title>`) && html.includes(`href="${draftLink}"`);
       }).toBe(true);
 
       const entry = page.locator('li').filter({ hasText: changed });
@@ -301,7 +307,7 @@ test.describe('authenticated admin client workspace', () => {
       const current = await page.request.get('/api/site-content');
       const values = current.ok() ? (await current.json()).values : {};
       const updates = Object.fromEntries([
-        [key, changed, original], [titleKey, draftTitle, originalTitle],
+        [key, changed, original], [titleKey, draftTitle, originalTitle], [linkKey, draftLink, originalLink],
       ].filter(([field, proposed]) => values[field] === proposed).map(([field, , previous]) => [field, previous]));
       if (Object.keys(updates).length) {
         const restored = await page.request.post('/api/site-content', {

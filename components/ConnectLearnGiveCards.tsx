@@ -20,7 +20,7 @@ export default async function ConnectLearnGiveCards({ previewCopy }: { previewCo
       title: siteText(copy, 'home.give.title'),
       label: siteText(copy, 'home.give.label'),
       body: siteText(copy, 'home.give.body'),
-      href: '/support-asca',
+      href: siteText(copy, 'home.give.link'),
       cta: siteText(copy, 'home.give.cta'),
     },
   ];

@@ -35,8 +35,8 @@ export default async function HorsesPage({ searchParams, previewCopy }: HorsesPa
                 {siteText(copy, 'horses.unavailable.body')}
               </p>
               <div className="mt-8 flex flex-wrap gap-4">
-                <Link href="/gallery" className="inline-flex min-h-11 items-center rounded-full bg-brand-forest px-6 py-3 font-semibold text-white transition hover:bg-brand-forest-muted">{siteText(copy, 'horses.unavailable.galleryLabel')}</Link>
-                <Link href="/get-involved" className="inline-flex min-h-11 items-center rounded-full border border-brand-border-subtle bg-brand-bg-elevated px-6 py-3 font-semibold text-brand-fg-primary transition hover:bg-brand-bg-soft">{siteText(copy, 'horses.unavailable.involvedLabel')}</Link>
+                <Link href={siteText(copy, 'horses.unavailable.galleryLink')} className="inline-flex min-h-11 items-center rounded-full bg-brand-forest px-6 py-3 font-semibold text-white transition hover:bg-brand-forest-muted">{siteText(copy, 'horses.unavailable.galleryLabel')}</Link>
+                <Link href={siteText(copy, 'horses.unavailable.involvedLink')} className="inline-flex min-h-11 items-center rounded-full border border-brand-border-subtle bg-brand-bg-elevated px-6 py-3 font-semibold text-brand-fg-primary transition hover:bg-brand-bg-soft">{siteText(copy, 'horses.unavailable.involvedLabel')}</Link>
               </div>
             </div>
           </section>

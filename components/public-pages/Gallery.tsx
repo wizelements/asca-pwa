@@ -135,7 +135,7 @@ function LegacyGallery({
                 <PublicEmptyState
                   title={siteText(copy, 'gallery.legacy.emptyTitle')}
                   description={siteText(copy, 'gallery.legacy.emptyBody')}
-                  action={{ label: siteText(copy, 'gallery.legacy.homeLabel'), href: '/' }}
+                  action={{ label: siteText(copy, 'gallery.legacy.homeLabel'), href: siteText(copy, 'gallery.legacy.homeLink') }}
                 />
               )}
             </div>
