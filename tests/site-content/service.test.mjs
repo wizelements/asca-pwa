@@ -94,4 +94,29 @@ describe('client-editable site content', () => {
     const afterValues = await getSiteContent();
     assert.equal(afterValues['about.hero.title'], beforeValues['about.hero.title']);
   });
+
+  it('rejects the full batch on a stale value and accepts still-current independent fields', async () => {
+    const { getSiteContent, updateSiteContent, SiteContentConflictError } = await import('../../lib/site-content.ts');
+    const titleKey = 'about.hero.title';
+    const listKey = 'members.reasons.items';
+    const original = await getSiteContent();
+    await updateSiteContent({ [titleKey]: 'First editor won' }, 1, { [titleKey]: original[titleKey] });
+
+    await assert.rejects(() => updateSiteContent({
+      [titleKey]: 'Stale editor edit',
+      [listKey]: ['An unrelated edit in the same save'],
+    }, 2, {
+      [titleKey]: original[titleKey],
+      [listKey]: original[listKey],
+    }), SiteContentConflictError);
+
+    const afterConflict = await getSiteContent();
+    assert.equal(afterConflict[titleKey], 'First editor won');
+    assert.deepEqual(afterConflict[listKey], original[listKey]);
+
+    await updateSiteContent({ [listKey]: ['An independent edit'] }, 2, { [listKey]: original[listKey] });
+    const afterIndependentSave = await getSiteContent();
+    assert.equal(afterIndependentSave[titleKey], 'First editor won');
+    assert.deepEqual(afterIndependentSave[listKey], ['An independent edit']);
+  });
 });

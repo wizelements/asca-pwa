@@ -149,7 +149,10 @@ test.describe('authenticated admin client workspace', () => {
       expect(await about.text()).toContain(newVenue);
     } finally {
       const restore = await page.request.post('/api/site-content', {
-        data: { updates: { 'shared.meeting.venue': oldVenue } },
+        data: {
+          updates: { 'shared.meeting.venue': oldVenue },
+          expectedValues: { 'shared.meeting.venue': newVenue },
+        },
       });
       expect(restore.ok()).toBeTruthy();
     }
@@ -216,6 +219,62 @@ test.describe('authenticated admin client workspace', () => {
     await expect(page.getByRole('link', { name: /View public page/ }).first()).toBeVisible();
     await expect(page.getByText(/dynamic records such as Events, Gallery Albums, Horses, Members/i)).toBeVisible();
   });
+
+  test('stale Page Text saves preserve newer public text and keep the losing edit available', async ({ page, browser }) => {
+    const other = await browser.newPage();
+    const titleKey = 'about.hero.title';
+    let originalTitle = '';
+    const publishedTitle = 'E2E Verified ASCA Heading';
+    const staleTitle = 'E2E Stale Heading';
+
+    async function openAboutEditor(editor: Page) {
+      await signIn(editor);
+      await editor.goto('/admin/content');
+      await editor.getByLabel('Which website page would you like to edit?').selectOption('about');
+      return editor.getByRole('textbox', { name: /^Title\b/ }).first();
+    }
+
+    try {
+      const firstTitle = await openAboutEditor(page);
+      const secondTitle = await openAboutEditor(other);
+      originalTitle = await firstTitle.inputValue();
+      await expect(secondTitle).toHaveValue(originalTitle);
+
+      await firstTitle.fill(publishedTitle);
+      await page.getByRole('button', { name: 'Save page text' }).click();
+      await expect(page.getByText('About ASCA text saved.', { exact: false })).toBeVisible();
+      await secondTitle.fill(staleTitle);
+      const rejection = other.waitForResponse((response) => response.url().endsWith('/api/site-content') && response.request().method() === 'POST');
+      await other.getByRole('button', { name: 'Save page text' }).click();
+      expect((await rejection).status()).toBe(409);
+      await expect(other.getByText('Someone changed this text', { exact: false })).toBeVisible();
+      await expect(secondTitle).toHaveValue(staleTitle);
+
+      await page.goto('/about');
+      await expect(page.getByRole('heading', { level: 1, name: publishedTitle })).toBeVisible();
+      other.once('dialog', (dialog) => dialog.accept());
+      await other.getByRole('button', { name: 'Reload latest text' }).click();
+      await expect(secondTitle).toHaveValue(publishedTitle);
+    } finally {
+      try {
+        const current = await page.request.get('/api/site-content');
+        if (current.ok() && (await current.json()).values[titleKey] === publishedTitle) {
+          const restored = await page.request.post('/api/site-content', {
+            data: {
+              updates: { [titleKey]: originalTitle },
+              expectedValues: { [titleKey]: publishedTitle },
+            },
+          });
+          expect(restored.ok()).toBeTruthy();
+          await page.goto('/about');
+          await expect(page.getByRole('heading', { level: 1, name: originalTitle })).toBeVisible();
+        }
+      } finally {
+        await other.close();
+      }
+    }
+  });
+
   test('album inventory reconciles public visibility, separate legacy media, and search', async ({ page }) => {
     await signIn(page);
     await markTourCompleteAndClose(page);
@@ -249,9 +308,9 @@ test.describe('authenticated admin client workspace', () => {
 
     await page.goto('/admin/horses');
     if (enabled === 'true') {
-      await expect(page.getByText('Public horse pages are enabled.', { exact: false })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Public horse pages are enabled.' })).toBeVisible();
     } else {
-      await expect(page.getByText('Public horse pages are currently disabled', { exact: false })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Public horse pages are currently disabled' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'View public ↗' })).toHaveCount(0);
     }
 

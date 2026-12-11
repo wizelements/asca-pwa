@@ -25,11 +25,13 @@ export default function MonthlyMeetingEditor() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [conflict, setConflict] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     setFailed(false);
     setError('');
+    setConflict(false);
     try {
       const response = await fetch('/api/site-content', { cache: 'no-store', credentials: 'same-origin' });
       if (response.status === 401) { await logout(); return; }
@@ -53,7 +55,7 @@ export default function MonthlyMeetingEditor() {
   const incomplete = fields.some((field) => !values[field.key]?.trim());
   const update = (key: string, value: string) => {
     setMessage('');
-    setError('');
+    if (!conflict) setError('');
     setValues((current) => ({ ...current, [key]: value }));
   };
 
@@ -63,16 +65,20 @@ export default function MonthlyMeetingEditor() {
     setSaving(true);
     setError('');
     setMessage('');
-    const updates = Object.fromEntries(fieldKeys.map((key) => [key, values[key].trim()]));
+    setConflict(false);
+    const changedKeys = fieldKeys.filter((key) => values[key] !== savedValues[key]);
+    const updates = Object.fromEntries(changedKeys.map((key) => [key, values[key].trim()]));
+    const expectedValues = Object.fromEntries(changedKeys.map((key) => [key, savedValues[key]]));
     try {
       const response = await fetch('/api/site-content', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updates }),
+        body: JSON.stringify({ updates, expectedValues }),
       });
       if (response.status === 401) { await logout(); return; }
       const data = await response.json().catch(() => ({}));
+      if (response.status === 409) setConflict(true);
       if (!response.ok) throw new Error(data.error || 'Unable to save the monthly meeting.');
       const updated = toMeetingValues({ ...defaults, ...(data.values || {}) });
       setValues(updated);
@@ -116,6 +122,7 @@ export default function MonthlyMeetingEditor() {
                     name={field.key}
                     value={values[field.key] || ''}
                     maxLength={field.maxLength}
+                    disabled={saving}
                     required
                     onChange={(event) => update(field.key, event.target.value)}
                     className="form-input mt-2 w-full"
@@ -127,7 +134,12 @@ export default function MonthlyMeetingEditor() {
               ))}
             </div>
             {dirty && <p role="status" className="mt-5 text-sm font-semibold text-amber-800">You have unsaved changes.</p>}
-            {error && <p role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-900">{error}</p>}
+            {error && <div role="alert" className="mt-5 rounded-lg bg-red-50 p-3 text-sm text-red-900">
+              {error}
+              {conflict && <button type="button" className="btn-admin-secondary ml-2" onClick={() => {
+                if (window.confirm('Reload the latest meeting details and discard unsaved edits?')) void load();
+              }}>Reload meeting details</button>}
+            </div>}
             {message && <p role="status" className="mt-5 rounded-lg bg-green-50 p-3 text-sm text-green-900">{message}</p>}
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <button type="submit" disabled={!dirty || incomplete || saving} className="btn-admin-primary min-h-11 disabled:cursor-not-allowed disabled:opacity-50">

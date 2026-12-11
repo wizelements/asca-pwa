@@ -27,6 +27,7 @@ export default function AdminPageText() {
   const [savingPage, setSavingPage] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [conflict, setConflict] = useState(false);
 
   useEffect(() => {
     void load();
@@ -38,6 +39,7 @@ export default function AdminPageText() {
     setLoading(true);
     setLoadFailed(false);
     setError('');
+    setConflict(false);
     const token = getAdminToken();
     try {
       const res = await fetch('/api/site-content', {
@@ -72,21 +74,24 @@ export default function AdminPageText() {
     const page = SITE_CONTENT_PAGES.find((item) => item.id === pageId);
     if (!page) return {};
     const keys = page.sections.flatMap((section) => section.fields.map((field) => field.key));
-    return Object.fromEntries(keys.map((key) => [key, values[key]]));
+    return Object.fromEntries(keys
+      .filter((key) => JSON.stringify(values[key]) !== JSON.stringify(savedValues[key]))
+      .map((key) => [key, values[key]]));
   };
 
-  const isDirty = (pageId: string) => {
-    const updates = pageUpdates(pageId);
-    return Object.entries(updates).some(([key, value]) =>
-      JSON.stringify(value) !== JSON.stringify(savedValues[key])
-    );
-  };
+  const isDirty = (pageId: string) => Object.keys(pageUpdates(pageId)).length > 0;
 
   const save = async (pageId: string) => {
+    const page = SITE_CONTENT_PAGES.find((item) => item.id === pageId);
+    const updates = pageUpdates(pageId);
+    if (!page || savingPage || Object.keys(updates).length === 0) return;
+
     const token = getAdminToken();
+    const expectedValues = Object.fromEntries(Object.keys(updates).map((key) => [key, savedValues[key]]));
     setSavingPage(pageId);
     setMessage('');
     setError('');
+    setConflict(false);
     try {
       const res = await fetch('/api/site-content', {
         method: 'POST',
@@ -94,21 +99,19 @@ export default function AdminPageText() {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ updates: pageUpdates(pageId) }),
+        body: JSON.stringify({ updates, expectedValues }),
       });
       if (res.status === 401) { logout(); return; }
       const data = await res.json().catch(() => ({}));
+      if (res.status === 409) setConflict(true);
       if (!res.ok) throw new Error(data.error || 'Unable to save page text.');
       const next: Values = { ...defaults, ...(data.values || {}) };
-      // Preserve unsaved edits on other pages when this page has saved successfully.
-      const keys = new Set(Object.keys(pageUpdates(pageId)));
-      setValues((current) => ({
-        ...current,
-        ...Object.fromEntries(Object.entries(next).filter(([key]) => keys.has(key))),
-      }));
-      setSavedValues(next);
-      const page = SITE_CONTENT_PAGES.find((item) => item.id === pageId);
-      setMessage(`${page?.label || 'Page'} text saved. Open the public page to verify it in context.`);
+      const keys = page.sections.flatMap((section) => section.fields.map((field) => field.key));
+      const savedPage = Object.fromEntries(keys.map((key) => [key, next[key]]));
+      // Other pages keep both their unsaved edits and the values those edits started from.
+      setValues((current) => ({ ...current, ...savedPage }));
+      setSavedValues((current) => ({ ...current, ...savedPage }));
+      setMessage(`${page.label} text saved. Open the public page to verify it in context.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save page text.');
     } finally {
@@ -138,6 +141,7 @@ export default function AdminPageText() {
     setSelectedPageId(pageId);
     setMessage('');
     setError('');
+    setConflict(false);
   };
 
   if (loading) return <p className="p-8 text-admin-fg-muted" role="status">Loading page text…</p>;
@@ -162,12 +166,17 @@ export default function AdminPageText() {
         </div>
 
         {message && <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{message}</div>}
-        {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
+        {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {error}
+          {conflict && <button type="button" className="btn-admin-secondary ml-2" onClick={() => {
+            if (window.confirm('Reload the latest text and discard unsaved edits in this editor?')) void load();
+          }}>Reload latest text</button>}
+        </div>}
 
         <div className="rounded-2xl border border-admin-border-subtle bg-admin-surface p-5 shadow-sm">
           <label htmlFor="admin-page-choice" className="block text-base font-bold text-admin-fg-primary">Which website page would you like to edit?</label>
           <p className="mt-1 text-sm text-admin-fg-secondary">Choose one page. Only its text fields are shown below. Save, then verify the corresponding public page.</p>
-          <select id="admin-page-choice" className="form-input mt-3 w-full max-w-xl" value={selectedPageId} onChange={(event) => changePage(event.target.value)}>
+          <select id="admin-page-choice" className="form-input mt-3 w-full max-w-xl" value={selectedPageId} disabled={Boolean(savingPage)} onChange={(event) => changePage(event.target.value)}>
             {SITE_CONTENT_PAGES.map((page) => <option value={page.id} key={page.id}>{page.label}{isDirty(page.id) ? ' — unsaved' : ''}</option>)}
           </select>
           {isDirty(selectedPageId) && <p role="status" className="mt-3 text-sm font-semibold text-amber-800">Unsaved edits on this page. Use Save page text before leaving the workspace.</p>}
@@ -184,7 +193,7 @@ export default function AdminPageText() {
                 <Link href={page.publicPath} target="_blank" rel="noopener noreferrer" className="btn-admin-secondary">
                   View public page ↗
                 </Link>
-                <button type="button" onClick={() => restorePageDefaults(page.id)} className="btn-admin-secondary">
+                <button type="button" onClick={() => restorePageDefaults(page.id)} disabled={Boolean(savingPage)} className="btn-admin-secondary">
                   Restore defaults
                 </button>
                 <button
@@ -213,6 +222,7 @@ export default function AdminPageText() {
                               type="text"
                               value={display}
                               maxLength={field.maxLength}
+                              disabled={Boolean(savingPage)}
                               onChange={(event) => update(field, event.target.value)}
                               className="form-input mt-1 w-full"
                             />
@@ -221,6 +231,7 @@ export default function AdminPageText() {
                               rows={field.type === 'list' ? Math.max(3, Math.min(8, (values[field.key] as string[] | undefined)?.length || 3)) : 4}
                               value={display}
                               maxLength={field.type === 'list' ? undefined : field.maxLength}
+                              disabled={Boolean(savingPage)}
                               onChange={(event) => update(field, event.target.value)}
                               className="form-input mt-1 w-full"
                             />

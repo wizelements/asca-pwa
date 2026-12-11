@@ -6,6 +6,7 @@ import { logActivity } from '@/lib/db/queries';
 import { CACHE_TAG_EVENTS } from '@/lib/db/queries-cache';
 import {
   CACHE_TAG_SITE_CONTENT,
+  SiteContentConflictError,
   getSiteContent,
   isSiteContentWritable,
   updateSiteContent,
@@ -13,6 +14,10 @@ import {
 
 function canWrite(role: string) {
   return role === 'admin' || role === 'editor';
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 export async function GET(request: NextRequest) {
@@ -36,16 +41,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    const body = await request.json();
-    const updates =
-      body && typeof body.updates === 'object' && !Array.isArray(body.updates)
-        ? body.updates
-        : null;
-    if (!updates) {
+    const body: unknown = await request.json().catch(() => null);
+    if (!isRecord(body) || !isRecord(body.updates)) {
       return NextResponse.json({ error: 'Page text updates are required.' }, { status: 400 });
     }
+    const { updates, expectedValues } = body;
+    if (!isRecord(expectedValues) || !Object.keys(updates).every((key) => Object.prototype.hasOwnProperty.call(expectedValues, key))) {
+      return NextResponse.json({ error: 'Reload the editor before saving page text.' }, { status: 400 });
+    }
 
-    const values = await updateSiteContent(updates, Number(user.sub));
+    const values = await updateSiteContent(updates, Number(user.sub), expectedValues);
     revalidateTag(CACHE_TAG_SITE_CONTENT);
     if (Object.keys(updates).some((key) => key.startsWith('shared.meeting.'))) {
       revalidateTag(CACHE_TAG_EVENTS);
@@ -53,6 +58,9 @@ export async function POST(request: NextRequest) {
     await logActivity('site-content', 'Updated public page text', user.name || user.email);
     return NextResponse.json({ values });
   } catch (error: any) {
+    if (error instanceof SiteContentConflictError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     if (error?.message === 'Unauthorized') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
