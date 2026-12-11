@@ -83,7 +83,9 @@ export default function MonthlyMeetingEditor() {
       const updated = toMeetingValues({ ...defaults, ...(data.values || {}) });
       setValues(updated);
       setSavedValues(updated);
-      setMessage('Monthly meeting saved. The homepage and About page use this information. Open both pages below to confirm the change appears correctly.');
+      setMessage(data.refreshPending
+        ? 'Monthly meeting saved. The public pages may take longer to refresh. Please check them again shortly.'
+        : 'Monthly meeting saved. The homepage and About page use this information. Open both pages below to confirm the change appears correctly.');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to save the monthly meeting.');
     } finally {

@@ -4,6 +4,7 @@ import { unstable_cache } from 'next/cache';
 import type { Client } from '@libsql/client/http';
 
 import { getDb, withTransaction } from '@/lib/db';
+import { logActivity } from '@/lib/db/queries';
 import {
   SITE_CONTENT_FIELD_MAP,
   getDefaultSiteContent,
@@ -113,7 +114,8 @@ function validateValue(field: SiteContentFieldDefinition, value: unknown): strin
 export async function updateSiteContent(
   updates: Record<string, unknown>,
   updatedBy?: number,
-  expectedValues?: Record<string, unknown>
+  expectedValues?: Record<string, unknown>,
+  activityUser?: string
 ): Promise<SiteContentValues> {
   const entries = Object.entries(updates);
   if (entries.length === 0) throw new Error('No page text changes were provided.');
@@ -136,7 +138,7 @@ export async function updateSiteContent(
   }));
 
   try {
-    if (!expectedValues) {
+    if (!expectedValues && !activityUser) {
       await getDb().batch(statements, 'write');
       return await getSiteContent();
     }
@@ -144,11 +146,14 @@ export async function updateSiteContent(
     return await withTransaction(async (tx) => {
       const current = await readSiteContent(tx);
       for (const { key } of validated) {
-        if (JSON.stringify(expectedValues[key]) !== JSON.stringify(current[key])) {
+        if (expectedValues && JSON.stringify(expectedValues[key]) !== JSON.stringify(current[key])) {
           throw new SiteContentConflictError();
         }
       }
       await tx.batch(statements);
+      if (activityUser) {
+        await logActivity('site-content', 'Updated public page text', activityUser, tx);
+      }
       for (const { key, value } of validated) current[key] = value;
       return current;
     });

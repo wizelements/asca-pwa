@@ -111,7 +111,9 @@ export default function AdminPageText() {
       // Other pages keep both their unsaved edits and the values those edits started from.
       setValues((current) => ({ ...current, ...savedPage }));
       setSavedValues((current) => ({ ...current, ...savedPage }));
-      setMessage(`${page.label} text saved. Open the public page to verify it in context.`);
+      setMessage(data.refreshPending
+        ? `${page.label} text saved. The public page may take longer to refresh. Please check it again shortly.`
+        : `${page.label} text saved. Open the public page to verify it in context.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save page text.');
     } finally {
