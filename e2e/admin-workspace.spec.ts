@@ -119,6 +119,9 @@ test.describe('authenticated admin client workspace', () => {
     await expect(page.getByRole('link', { name: /Check homepage/ })).toHaveAttribute('href', '/');
     await expect(page.getByRole('link', { name: /Check About page/ })).toHaveAttribute('href', '/about');
     await expect(page.getByRole('button', { name: 'No changes to save' })).toBeDisabled();
+    await page.getByRole('link', { name: 'View meeting change history' }).click();
+    await expect(page.getByLabel('Which website page would you like to edit?')).toHaveValue('shared');
+    await expect(page.getByRole('heading', { name: 'Change history' })).toBeVisible();
   });
 
   test('monthly meeting venue changes persist and reach the public homepage and About page', async ({ page }) => {
@@ -218,6 +221,43 @@ test.describe('authenticated admin client workspace', () => {
     await expect(page.getByRole('heading', { name: 'Shared Site Copy', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: /View public page/ }).first()).toBeVisible();
     await expect(page.getByText(/dynamic records such as Events, Gallery Albums, Horses, Members/i)).toBeVisible();
+  });
+
+  test('an officer can inspect and restore a published text change from history', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page);
+    const key = 'about.hero.subtitle';
+    const original = (await (await page.request.get('/api/site-content')).json()).values[key];
+    const changed = `SyntheticHistory${Date.now()}${'X'.repeat(110)}`;
+    try {
+      await page.goto('/admin/content');
+      await page.getByLabel('Which website page would you like to edit?').selectOption('about');
+      await page.getByRole('textbox', { name: /^Subtitle\b/ }).first().fill(changed);
+      await page.getByRole('button', { name: 'Save page text' }).click();
+      await expect(page.getByText('About ASCA text saved.', { exact: false })).toBeVisible();
+
+      const entry = page.locator('li').filter({ hasText: changed });
+      await expect(entry).toHaveCount(1);
+      await expect(entry.getByText('Previous:', { exact: false })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+      const entryId = Number(await entry.getAttribute('data-history-id'));
+      page.once('dialog', (dialog) => dialog.accept());
+      await entry.getByRole('button', { name: 'Restore previous text' }).click();
+      await expect(page.getByText('Previous text restored.', { exact: false })).toBeVisible();
+      await expect(page.getByRole('textbox', { name: /^Subtitle\b/ }).first()).toHaveValue(original);
+      const rendered = await page.request.get('/about');
+      expect(await rendered.text()).toContain(original);
+      const history = await page.request.get('/api/site-content?historyPage=about');
+      expect((await history.json()).history.some((item: { restoredFrom: number | null }) => item.restoredFrom === entryId)).toBeTruthy();
+    } finally {
+      const current = await page.request.get('/api/site-content');
+      if (current.ok() && (await current.json()).values[key] === changed) {
+        const restored = await page.request.post('/api/site-content', {
+          data: { updates: { [key]: original }, expectedValues: { [key]: changed } },
+        });
+        expect(restored.ok()).toBeTruthy();
+      }
+    }
   });
 
   test('stale Page Text saves preserve newer public text and keep the losing edit available', async ({ page, browser }) => {

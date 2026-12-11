@@ -12,6 +12,15 @@ import {
 } from '@/lib/content/site-content';
 
 type Values = Record<string, string | string[]>;
+type HistoryEntry = {
+  id: number;
+  fieldKey: string;
+  beforeValue: string | string[];
+  afterValue: string | string[];
+  actorName: string;
+  restoredFrom: number | null;
+  createdAt: number;
+};
 
 function valueForInput(value: string | string[] | undefined) {
   return Array.isArray(value) ? value.join('\n') : value || '';
@@ -28,8 +37,18 @@ export default function AdminPageText() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
+  const [canWrite, setCanWrite] = useState(false);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [historyError, setHistoryError] = useState('');
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
 
   useEffect(() => {
+    const requestedPage = new URLSearchParams(window.location.search).get('page');
+    if (requestedPage && SITE_CONTENT_PAGES.some((page) => page.id === requestedPage)) {
+      setSelectedPageId(requestedPage);
+    }
     void load();
     // defaults is stable by useMemo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -49,15 +68,89 @@ export default function AdminPageText() {
       if (res.status === 401) { logout(); return; }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Unable to load page text.');
-      if (data.writable === false) throw new Error('This environment is missing the page-text storage table. Contact the site administrator to run the database migration before editing.');
+      if (data.writable === false) throw new Error('Page text and history storage need to be set up before editing. Contact the site administrator.');
       const next: Values = { ...defaults, ...(data.values || {}) };
       setValues(next);
       setSavedValues(next);
+      setCanWrite(data.canWrite === true);
     } catch (err) {
       setLoadFailed(true);
       setError(err instanceof Error ? err.message : 'Unable to load page text.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    setHistory([]);
+    setHistoryHasMore(false);
+    setHistoryLoading(true);
+    setHistoryError('');
+    fetch(`/api/site-content?historyPage=${encodeURIComponent(selectedPageId)}`, { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Change history could not be loaded.');
+        const result = await response.json();
+        if (!cancelled) {
+          setHistory(result.history);
+          setHistoryHasMore(result.history.length === 50);
+        }
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) setHistoryError(caught instanceof Error ? caught.message : 'Change history could not be loaded.');
+      })
+      .finally(() => { if (!cancelled) setHistoryLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedPageId, savedValues]);
+
+  const loadMoreHistory = async () => {
+    const last = history[history.length - 1];
+    if (!last || historyLoadingMore) return;
+    setHistoryLoadingMore(true);
+    setHistoryError('');
+    try {
+      const response = await fetch(
+        `/api/site-content?historyPage=${encodeURIComponent(selectedPageId)}&beforeId=${last.id}`,
+        { cache: 'no-store' }
+      );
+      if (!response.ok) throw new Error('Earlier history could not be loaded.');
+      const result = await response.json();
+      setHistory((current) => [...current, ...result.history]);
+      setHistoryHasMore(result.history.length === 50);
+    } catch (caught) {
+      setHistoryError(caught instanceof Error ? caught.message : 'Earlier history could not be loaded.');
+    } finally {
+      setHistoryLoadingMore(false);
+    }
+  };
+
+  const restore = async (entry: HistoryEntry) => {
+    if (savingPage || historyLoadingMore || !canWrite) return;
+    if (!window.confirm('Restore the previous text and publish it on the website?')) return;
+    setSavingPage(selectedPageId);
+    setError('');
+    setMessage('');
+    setConflict(false);
+    try {
+      const response = await fetch('/api/site-content', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restoreRevisionId: entry.id }),
+      });
+      if (response.status === 401) { await logout(); return; }
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 409) setConflict(true);
+      if (!response.ok) throw new Error(result.error || 'Unable to restore page text.');
+      const restored = { [entry.fieldKey]: result.values[entry.fieldKey] };
+      setValues((current) => ({ ...current, ...restored }));
+      setSavedValues((current) => ({ ...current, ...restored }));
+      setMessage(result.refreshPending
+        ? 'Previous text restored. The public page may take longer to refresh. Please check again shortly.'
+        : 'Previous text restored. Open the public page to confirm it.');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to restore page text.');
+    } finally {
+      setSavingPage('');
     }
   };
 
@@ -84,7 +177,7 @@ export default function AdminPageText() {
   const save = async (pageId: string) => {
     const page = SITE_CONTENT_PAGES.find((item) => item.id === pageId);
     const updates = pageUpdates(pageId);
-    if (!page || savingPage || Object.keys(updates).length === 0) return;
+    if (!page || savingPage || historyLoadingMore || Object.keys(updates).length === 0) return;
 
     const token = getAdminToken();
     const expectedValues = Object.fromEntries(Object.keys(updates).map((key) => [key, savedValues[key]]));
@@ -178,7 +271,7 @@ export default function AdminPageText() {
         <div className="rounded-2xl border border-admin-border-subtle bg-admin-surface p-5 shadow-sm">
           <label htmlFor="admin-page-choice" className="block text-base font-bold text-admin-fg-primary">Which website page would you like to edit?</label>
           <p className="mt-1 text-sm text-admin-fg-secondary">Choose one page. Only its text fields are shown below. Save, then verify the corresponding public page.</p>
-          <select id="admin-page-choice" className="form-input mt-3 w-full max-w-xl" value={selectedPageId} disabled={Boolean(savingPage)} onChange={(event) => changePage(event.target.value)}>
+          <select id="admin-page-choice" className="form-input mt-3 w-full max-w-xl" value={selectedPageId} disabled={Boolean(savingPage) || historyLoadingMore} onChange={(event) => changePage(event.target.value)}>
             {SITE_CONTENT_PAGES.map((page) => <option value={page.id} key={page.id}>{page.label}{isDirty(page.id) ? ' — unsaved' : ''}</option>)}
           </select>
           {isDirty(selectedPageId) && <p role="status" className="mt-3 text-sm font-semibold text-amber-800">Unsaved edits on this page. Use Save page text before leaving the workspace.</p>}
@@ -201,7 +294,7 @@ export default function AdminPageText() {
                 <button
                   type="button"
                   onClick={() => void save(page.id)}
-                  disabled={savingPage === page.id || !isDirty(page.id)}
+                  disabled={!canWrite || Boolean(savingPage) || historyLoadingMore || !isDirty(page.id)}
                   className="btn-admin-primary disabled:opacity-50"
                 >
                   {savingPage === page.id ? 'Saving…' : isDirty(page.id) ? 'Save page text' : 'Saved'}
@@ -252,6 +345,30 @@ export default function AdminPageText() {
             </div>
           </section>
         ))}
+
+        <section className="rounded-2xl border border-admin-border-subtle bg-admin-surface p-5">
+          <h2 className="text-xl font-bold text-admin-fg-primary">Change history</h2>
+          <p className="mt-2 text-sm text-admin-fg-secondary">Recent changes to this page appear here after history is enabled. Restoring changes the public website.</p>
+          {historyLoading && <p role="status" className="mt-3">Loading history…</p>}
+          {historyError && <p role="alert" className="mt-3 text-red-800">{historyError}</p>}
+          {!historyLoading && !historyError && history.length === 0 && <p className="mt-3">No recorded changes yet.</p>}
+          <ul className="mt-4 space-y-4">
+            {history.map((entry) => {
+              const page = SITE_CONTENT_PAGES.find((item) => item.id === selectedPageId);
+              const field = page?.sections.flatMap((section) => section.fields).find((item) => item.key === entry.fieldKey);
+              return (
+                <li key={entry.id} data-history-id={entry.id} className="rounded-xl border border-admin-border-subtle p-4">
+                  <p className="font-semibold">{field?.label || entry.fieldKey}</p>
+                  <p className="mt-1 text-sm text-admin-fg-secondary">{entry.actorName} · {new Date(entry.createdAt * 1000).toLocaleString()}{entry.restoredFrom ? ' · restored' : ''}</p>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm"><strong>Previous:</strong> {valueForInput(entry.beforeValue)}</p>
+                  <p className="mt-2 whitespace-pre-wrap break-words text-sm"><strong>Published:</strong> {valueForInput(entry.afterValue)}</p>
+                  {canWrite && <button type="button" className="btn-admin-secondary mt-3" disabled={Boolean(savingPage) || historyLoadingMore} onClick={() => void restore(entry)}>Restore previous text</button>}
+                </li>
+              );
+            })}
+          </ul>
+          {historyHasMore && <button type="button" className="btn-admin-secondary mt-4" disabled={historyLoadingMore} onClick={() => void loadMoreHistory()}>{historyLoadingMore ? 'Loading…' : 'Load earlier changes'}</button>}
+        </section>
       </div>
     </>
   );
