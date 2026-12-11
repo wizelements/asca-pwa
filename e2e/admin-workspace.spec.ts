@@ -113,14 +113,14 @@ test.describe('authenticated admin client workspace', () => {
     await markTourCompleteAndClose(page);
     await expect(page.getByRole('link', { name: /Change monthly meeting location/ })).toBeVisible();
     await page.goto('/admin/meeting');
-    await expect(page.getByRole('heading', { name: 'Monthly Meeting' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Monthly Meeting', level: 1 })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Venue' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Address' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Check homepage/ })).toHaveAttribute('href', '/');
     await expect(page.getByRole('link', { name: /Check About page/ })).toHaveAttribute('href', '/about');
-    await expect(page.getByRole('button', { name: 'No changes to save' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
     await page.getByRole('link', { name: 'View meeting change history' }).click();
-    await expect(page.getByLabel('Which website page would you like to edit?')).toHaveValue('shared');
+    await expect(page).toHaveURL(/\/admin\/meeting#page-text-history$/);
     await expect(page.getByRole('heading', { name: 'Change history' })).toBeVisible();
   });
 
@@ -132,14 +132,21 @@ test.describe('authenticated admin client workspace', () => {
     expect(original.ok()).toBeTruthy();
     const existing = (await original.json()).values || {};
     const oldVenue = existing['shared.meeting.venue'] || 'Piccadilly';
-    const newVenue = 'E2E Verification Meeting Place';
+    const newVenue = `E2E Verification Meeting Place ${Date.now()}`;
 
     try {
       await page.goto('/admin/meeting');
       await page.getByRole('textbox', { name: 'Venue' }).fill(newVenue);
-      await expect(page.getByRole('button', { name: 'Save monthly meeting' })).toBeEnabled();
-      await page.getByRole('button', { name: 'Save monthly meeting' }).click();
-      await expect(page.getByText(/Monthly meeting saved/)).toBeVisible();
+      const save = page.getByRole('button', { name: 'Save draft', exact: true });
+      await expect(save).toBeEnabled();
+      await save.click();
+      await expect(page.getByText('Draft saved.', { exact: false })).toBeVisible();
+      expect((await (await page.request.get('/api/site-content')).json()).values['shared.meeting.venue']).toBe(oldVenue);
+      await page.getByRole('button', { name: 'Preview draft' }).click();
+      const preview = page.frameLocator('iframe[title="Private preview of Monthly Meeting"]');
+      await expect(preview.getByText(newVenue, { exact: false }).first()).toBeVisible();
+      await page.getByRole('button', { name: 'Publish draft' }).click();
+      await expect(page.getByText('Monthly Meeting text published.', { exact: false })).toBeVisible();
 
       const current = await page.request.get('/api/site-content');
       expect((await current.json()).values['shared.meeting.venue']).toBe(newVenue);
@@ -151,13 +158,22 @@ test.describe('authenticated admin client workspace', () => {
         }).toBe(true);
       }
     } finally {
-      const restore = await page.request.post('/api/site-content', {
-        data: {
-          updates: { 'shared.meeting.venue': oldVenue },
-          expectedValues: { 'shared.meeting.venue': newVenue },
-        },
-      });
-      expect(restore.ok()).toBeTruthy();
+      const current = await page.request.get('/api/site-content');
+      if (current.ok() && (await current.json()).values['shared.meeting.venue'] === newVenue) {
+        const history = await page.request.get('/api/site-content?historyPage=meeting');
+        const revision = (await history.json()).history.find((row: { afterValue: string }) => row.afterValue === newVenue);
+        expect(revision).toBeTruthy();
+        const restore = await page.request.post('/api/site-content', { data: { restoreRevisionId: revision.id } });
+        expect(restore.ok()).toBeTruthy();
+      }
+      const stored = await page.request.get('/api/site-content?drafts=1');
+      const draft = stored.ok() && (await stored.json()).drafts.find((row: { pageId: string }) => row.pageId === 'meeting');
+      if (draft) {
+        const discard = await page.request.post('/api/site-content', {
+          data: { action: 'discardDraft', pageId: 'meeting', version: draft.version },
+        });
+        expect(discard.ok()).toBeTruthy();
+      }
     }
   });
 
@@ -220,7 +236,7 @@ test.describe('authenticated admin client workspace', () => {
     await page.getByLabel('Which website page would you like to edit?').selectOption('shared');
     await expect(page.getByRole('heading', { name: 'Shared Site Copy', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: /View published page/ }).first()).toBeVisible();
-    await expect(page.getByText(/dynamic records such as Events, Gallery Albums, Horses, Members/i)).toBeVisible();
+    await expect(page.getByText(/dedicated tools for events, albums, horse profiles, members/i)).toBeVisible();
   });
 
   test('an officer can reopen a private draft, preview the actual page, publish, and restore', async ({ page, browser }) => {

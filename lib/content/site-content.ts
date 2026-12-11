@@ -469,21 +469,29 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
     ],
   },
   {
-    id: 'shared',
-    label: 'Shared Site Copy',
+    id: 'meeting',
+    label: 'Monthly Meeting',
     publicPath: '/',
-    description: 'Meeting information and footer/contact copy reused across the website.',
+    description: 'Recurring meeting details shown on the homepage and About page.',
     sections: [
       {
         label: 'Monthly meeting',
         fields: [
           text('shared.meeting.label', 'Callout label', 'Join Us in Person', 80),
-          text('shared.meeting.cadence', 'Cadence', '1st Wednesday of each month', 100),
+          text('shared.meeting.cadence', 'Cadence', '1st Wednesday of each month', 100, 'Example: first Wednesday of every month.'),
           text('shared.meeting.time', 'Time', '7:00pm', 40),
-          text('shared.meeting.venue', 'Venue', 'Piccadilly', 100),
-          text('shared.meeting.address', 'Address', '2449 Godby Road, College Park, GA 30349', 180),
+          text('shared.meeting.venue', 'Venue', 'Piccadilly', 100, 'The name of the meeting place.'),
+          text('shared.meeting.address', 'Address', '2449 Godby Road, College Park, GA 30349', 180, 'Include street address, city, state, and ZIP code.'),
         ],
       },
+    ],
+  },
+  {
+    id: 'shared',
+    label: 'Shared Site Copy',
+    publicPath: '/',
+    description: 'Footer and contact copy reused across the website.',
+    sections: [
       {
         label: 'Footer contact',
         fields: [

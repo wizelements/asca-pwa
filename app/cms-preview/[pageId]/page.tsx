@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 const pageViews = new Map([
   ['home', Home], ['about', About], ['members', Members], ['get-involved', GetInvolved],
   ['support', SupportAsca], ['calendar', WhereToFindUs], ['gallery', Gallery],
-  ['horses', HorsesPage], ['share', ShareAscaPage], ['shared', Home],
+  ['horses', HorsesPage], ['share', ShareAscaPage], ['meeting', Home], ['shared', Home],
 ]);
 
 type PreviewProps = {
@@ -46,7 +46,7 @@ export async function generateMetadata({ params, searchParams }: PreviewProps): 
   const { pageId } = await params;
   const { version } = await searchParams;
   const { copy } = await getAuthorizedPreview(pageId, version);
-  return { ...getPageMetadata(pageId === 'shared' ? 'home' : pageId, copy),
+  return { ...getPageMetadata(pageId === 'shared' || pageId === 'meeting' ? 'home' : pageId, copy),
     robots: { index: false, follow: false } };
 }
 

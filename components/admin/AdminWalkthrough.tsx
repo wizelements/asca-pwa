@@ -3,10 +3,10 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 
 const TASKS = [
-  { title: 'Change the monthly meeting', href: '/admin/meeting', instructions: 'Update the place, address, day or time. Save, then check the public meeting information.' },
+  { title: 'Change the monthly meeting', href: '/admin/meeting', instructions: 'Update the place, address, day or time. Save a draft, preview it, publish, then check the public meeting information.' },
   { title: 'Add or change an event', href: '/admin/events', instructions: 'Enter the date, location and details. Publish only when ready, then open the public calendar.' },
   { title: 'Upload and publish photos', href: '/admin/albums', instructions: 'Create an album, add images and descriptive text, choose a cover, complete privacy review and verify the public gallery.' },
-  { title: 'Change website wording', href: '/admin/content', instructions: 'Choose the specific page, edit its wording, save that page and inspect the matching public page.' },
+  { title: 'Change website wording', href: '/admin/content', instructions: 'Choose and edit the page, save a draft, preview it, publish, then check the public page.' },
   { title: 'Replace a website image', href: '/admin/media', instructions: 'Find the named image location, upload its replacement, save and inspect the destination page. Some slots are fallbacks.' },
   { title: 'Manage horse profiles', href: '/admin/horses', instructions: 'Add a horse and its approved photographs. Publish, then confirm public horse profiles are enabled and visible.' },
   { title: 'Respond to inquiries', href: '/admin/forms', instructions: 'Open new messages, respond through the appropriate channel, and mark handled requests resolved.' },
