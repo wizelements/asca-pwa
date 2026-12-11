@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { getAdminToken, logout } from '@/components/AdminGuard';
 import AdminPageHeader from '@/components/admin/AdminPageHeader';
+import type { SiteContentDraft } from '@/lib/site-content-drafts';
 import {
   SITE_CONTENT_PAGES,
   getDefaultSiteContent,
@@ -38,6 +39,8 @@ export default function AdminPageText() {
   const [error, setError] = useState('');
   const [conflict, setConflict] = useState(false);
   const [canWrite, setCanWrite] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, SiteContentDraft>>({});
+  const [previewing, setPreviewing] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyError, setHistoryError] = useState('');
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -59,6 +62,7 @@ export default function AdminPageText() {
     setLoadFailed(false);
     setError('');
     setConflict(false);
+    setPreviewing(false);
     const token = getAdminToken();
     try {
       const res = await fetch('/api/site-content', {
@@ -70,7 +74,16 @@ export default function AdminPageText() {
       if (!res.ok) throw new Error(data.error || 'Unable to load page text.');
       if (data.writable === false) throw new Error('Page text and history storage need to be set up before editing. Contact the site administrator.');
       const next: Values = { ...defaults, ...(data.values || {}) };
-      setValues(next);
+      let personalDrafts: SiteContentDraft[] = [];
+      if (data.canWrite === true) {
+        const response = await fetch('/api/site-content?drafts=1', { cache: 'no-store' });
+        if (response.status === 401) { await logout(); return; }
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Unable to load saved drafts.');
+        personalDrafts = result.drafts;
+      }
+      setDrafts(Object.fromEntries(personalDrafts.map((draft) => [draft.pageId, draft])));
+      setValues(Object.assign({}, next, ...personalDrafts.map((draft) => draft.updates)));
       setSavedValues(next);
       setCanWrite(data.canWrite === true);
     } catch (err) {
@@ -105,7 +118,7 @@ export default function AdminPageText() {
 
   const loadMoreHistory = async () => {
     const last = history[history.length - 1];
-    if (!last || historyLoadingMore) return;
+    if (!last || historyLoadingMore || savingPage) return;
     setHistoryLoadingMore(true);
     setHistoryError('');
     try {
@@ -142,7 +155,9 @@ export default function AdminPageText() {
       if (response.status === 409) setConflict(true);
       if (!response.ok) throw new Error(result.error || 'Unable to restore page text.');
       const restored = { [entry.fieldKey]: result.values[entry.fieldKey] };
-      setValues((current) => ({ ...current, ...restored }));
+      setValues((current) => drafts[selectedPageId]?.updates[entry.fieldKey] !== undefined ||
+        JSON.stringify(current[entry.fieldKey]) !== JSON.stringify(savedValues[entry.fieldKey])
+        ? current : { ...current, ...restored });
       setSavedValues((current) => ({ ...current, ...restored }));
       setMessage(result.refreshPending
         ? 'Previous text restored. The public page may take longer to refresh. Please check again shortly.'
@@ -163,24 +178,35 @@ export default function AdminPageText() {
     }));
   };
 
-  const pageUpdates = (pageId: string) => {
+  const isDirty = (pageId: string) => {
     const page = SITE_CONTENT_PAGES.find((item) => item.id === pageId);
-    if (!page) return {};
-    const keys = page.sections.flatMap((section) => section.fields.map((field) => field.key));
-    return Object.fromEntries(keys
-      .filter((key) => JSON.stringify(values[key]) !== JSON.stringify(savedValues[key]))
-      .map((key) => [key, values[key]]));
+    return page?.sections.some((section) => section.fields.some(({ key }) =>
+      JSON.stringify(values[key]) !== JSON.stringify(drafts[pageId]?.updates[key] ?? savedValues[key])
+    )) ?? false;
   };
 
-  const isDirty = (pageId: string) => Object.keys(pageUpdates(pageId)).length > 0;
+  const activeDraft = drafts[selectedPageId];
+  const hasUnsavedEdits = SITE_CONTENT_PAGES.some((page) => isDirty(page.id));
 
-  const save = async (pageId: string) => {
+  useEffect(() => {
+    if (!hasUnsavedEdits) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedEdits]);
+
+  const changeDraft = async (pageId: string, action: 'saveDraft' | 'publishDraft' | 'discardDraft') => {
     const page = SITE_CONTENT_PAGES.find((item) => item.id === pageId);
-    const updates = pageUpdates(pageId);
-    if (!page || savingPage || historyLoadingMore || Object.keys(updates).length === 0) return;
-
-    const token = getAdminToken();
-    const expectedValues = Object.fromEntries(Object.keys(updates).map((key) => [key, savedValues[key]]));
+    const draft = drafts[pageId];
+    if (!page || savingPage || historyLoadingMore || !canWrite) return;
+    const fields = page.sections.flatMap((section) => section.fields);
+    const changed = fields.filter(({ key }) => JSON.stringify(values[key]) !== JSON.stringify(savedValues[key]));
+    if (action === 'publishDraft' && (!draft || !previewing || isDirty(pageId))) return;
+    if (action === 'discardDraft' && (!draft || !window.confirm('Discard this saved draft and its unsaved edits?'))) return;
+    if (action === 'saveDraft' && !isDirty(pageId)) return;
+    // Saving a draft after reverting every field removes the empty draft.
+    const requestAction = action === 'saveDraft' && changed.length === 0 ? 'discardDraft' : action;
+    if (requestAction === 'discardDraft' && !draft) return;
     setSavingPage(pageId);
     setMessage('');
     setError('');
@@ -188,25 +214,37 @@ export default function AdminPageText() {
     try {
       const res = await fetch('/api/site-content', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({ updates, expectedValues }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: requestAction, pageId, version: draft?.version ?? null,
+          ...(requestAction === 'saveDraft' && {
+            updates: Object.fromEntries(changed.map(({ key }) => [key, values[key]])),
+            expectedValues: Object.fromEntries(changed.map(({ key }) => [key, savedValues[key]])),
+          }),
+        }),
       });
       if (res.status === 401) { logout(); return; }
       const data = await res.json().catch(() => ({}));
       if (res.status === 409) setConflict(true);
-      if (!res.ok) throw new Error(data.error || 'Unable to save page text.');
+      if (!res.ok) throw new Error(data.error || 'Unable to update this draft.');
+      setPreviewing(false);
+      if (requestAction === 'saveDraft') {
+        const next: SiteContentDraft = data.draft;
+        const draftPage = Object.fromEntries(fields.map(({ key }) => [key, next.updates[key] ?? savedValues[key]]));
+        setDrafts((current) => ({ ...current, [pageId]: next }));
+        setValues((current) => ({ ...current, ...draftPage }));
+        setMessage('Draft saved. Open Preview draft to review the changes.');
+        return;
+      }
+      setDrafts(({ [pageId]: removed, ...current }) => current);
       const next: Values = { ...defaults, ...(data.values || {}) };
-      const keys = page.sections.flatMap((section) => section.fields.map((field) => field.key));
-      const savedPage = Object.fromEntries(keys.map((key) => [key, next[key]]));
+      const savedPage = Object.fromEntries(fields.map(({ key }) => [key, next[key]]));
       // Other pages keep both their unsaved edits and the values those edits started from.
       setValues((current) => ({ ...current, ...savedPage }));
       setSavedValues((current) => ({ ...current, ...savedPage }));
-      setMessage(data.refreshPending
-        ? `${page.label} text saved. The public page may take longer to refresh. Please check it again shortly.`
-        : `${page.label} text saved. Open the public page to verify it in context.`);
+      setMessage(requestAction === 'discardDraft' ? 'Draft discarded.' : data.refreshPending
+        ? `${page.label} text published. The public page may take longer to refresh.`
+        : `${page.label} text published. Open the public page to verify the change.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save page text.');
     } finally {
@@ -226,7 +264,7 @@ export default function AdminPageText() {
       }
     }
     setValues(next);
-    setMessage('Defaults restored in the editor. Save this page to publish them.');
+    setMessage('Defaults loaded into the editor. Save a draft to review them.');
     setError('');
   };
 
@@ -234,6 +272,7 @@ export default function AdminPageText() {
     if (pageId === selectedPageId) return;
     if (isDirty(selectedPageId) && !window.confirm('You have unsaved page text. Switch pages without saving? Your edits will remain in this browser until you leave.')) return;
     setSelectedPageId(pageId);
+    setPreviewing(false);
     setMessage('');
     setError('');
     setConflict(false);
@@ -257,10 +296,11 @@ export default function AdminPageText() {
 
       <div className="space-y-6">
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm leading-6 text-blue-950">
-          <strong>Safe text only.</strong> These fields accept plain text and simple lists—no HTML, scripts, URLs, or layout code. Saving changes the wording, not the structure of the site.
+          {canWrite ? <><strong>Safe text only.</strong> Use plain text and simple lists. Edit photos and other managed content in their own tools.</>
+            : <strong>You can view published page text and change history.</strong>}
         </div>
 
-        {message && <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{message}</div>}
+        {message && <div role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{message}</div>}
         {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {error}
           {conflict && <button type="button" className="btn-admin-secondary ml-2" onClick={() => {
@@ -270,11 +310,11 @@ export default function AdminPageText() {
 
         <div className="rounded-2xl border border-admin-border-subtle bg-admin-surface p-5 shadow-sm">
           <label htmlFor="admin-page-choice" className="block text-base font-bold text-admin-fg-primary">Which website page would you like to edit?</label>
-          <p className="mt-1 text-sm text-admin-fg-secondary">Choose one page. Only its text fields are shown below. Save, then verify the corresponding public page.</p>
+          {canWrite && <p className="mt-1 text-sm text-admin-fg-secondary">Choose a page, save your draft, then preview and publish it.</p>}
           <select id="admin-page-choice" className="form-input mt-3 w-full max-w-xl" value={selectedPageId} disabled={Boolean(savingPage) || historyLoadingMore} onChange={(event) => changePage(event.target.value)}>
             {SITE_CONTENT_PAGES.map((page) => <option value={page.id} key={page.id}>{page.label}{isDirty(page.id) ? ' — unsaved' : ''}</option>)}
           </select>
-          {isDirty(selectedPageId) && <p role="status" className="mt-3 text-sm font-semibold text-amber-800">Unsaved edits on this page. Use Save page text before leaving the workspace.</p>}
+          {isDirty(selectedPageId) && <p role="status" className="mt-3 text-sm font-semibold text-amber-800">Save your unsaved edits before leaving this page.</p>}
         </div>
 
         {SITE_CONTENT_PAGES.filter((page) => page.id === selectedPageId).map((page) => (
@@ -286,21 +326,65 @@ export default function AdminPageText() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link href={page.publicPath} target="_blank" rel="noopener noreferrer" className="btn-admin-secondary">
-                  View public page ↗
+                  View published page ↗
                 </Link>
-                <button type="button" onClick={() => restorePageDefaults(page.id)} disabled={Boolean(savingPage)} className="btn-admin-secondary">
+                <button type="button" onClick={() => restorePageDefaults(page.id)} disabled={!canWrite || Boolean(savingPage)} className="btn-admin-secondary">
                   Restore defaults
                 </button>
                 <button
                   type="button"
-                  onClick={() => void save(page.id)}
+                  onClick={() => void changeDraft(page.id, 'saveDraft')}
                   disabled={!canWrite || Boolean(savingPage) || historyLoadingMore || !isDirty(page.id)}
                   className="btn-admin-primary disabled:opacity-50"
                 >
-                  {savingPage === page.id ? 'Saving…' : isDirty(page.id) ? 'Save page text' : 'Saved'}
+                  Save draft
                 </button>
+                {activeDraft && (
+                  <>
+                    <button type="button" className="btn-admin-secondary"
+                      disabled={Boolean(savingPage) || isDirty(page.id)}
+                      aria-expanded={previewing} aria-controls="page-text-preview"
+                      onClick={() => setPreviewing((open) => !open)}>
+                      {previewing ? 'Close preview' : 'Preview draft'}
+                    </button>
+                    <button type="button" className="btn-admin-secondary"
+                      disabled={Boolean(savingPage) || historyLoadingMore}
+                      onClick={() => void changeDraft(page.id, 'discardDraft')}>Discard draft</button>
+                  </>
+                )}
               </div>
             </div>
+
+            {previewing && activeDraft && (
+              <section id="page-text-preview" aria-labelledby="page-text-preview-heading" className="border-b border-admin-border-subtle p-5">
+                <h3 id="page-text-preview-heading" className="text-lg font-bold">Preview draft</h3>
+                <p className="mt-1 text-sm">Review the text changes before publishing.</p>
+                <iframe
+                  className="mt-4 h-[32rem] w-full rounded-xl border border-admin-border-subtle bg-white"
+                  title={`Private preview of ${page.label}`}
+                  sandbox=""
+                  src={`/cms-preview/${encodeURIComponent(page.id)}?version=${encodeURIComponent(activeDraft.version)}`}
+                />
+                <dl className="mt-4 space-y-3">
+                  {page.sections.flatMap((section) => section.fields
+                    .filter(({ key }) => activeDraft.updates[key] !== undefined)
+                    .map(({ key, label }) => (
+                      <div key={key} className="rounded-xl bg-admin-bg-body p-3">
+                        <dt className="font-semibold">{section.label} · {label}</dt>
+                        <dd className="mt-1 whitespace-pre-wrap break-words text-sm">
+                          <span className="font-semibold">Published</span> {valueForInput(savedValues[key])}
+                        </dd>
+                        <dd className="mt-1 whitespace-pre-wrap break-words text-sm">
+                          <span className="font-semibold">Draft</span> {valueForInput(activeDraft.updates[key])}
+                        </dd>
+                      </div>
+                    )))}
+                </dl>
+                <button type="button" className="btn-admin-primary mt-4"
+                  disabled={Boolean(savingPage) || historyLoadingMore || isDirty(page.id)}
+                  onClick={() => void changeDraft(page.id, 'publishDraft')}>Publish draft</button>
+              </section>
+            )}
 
             <div className="grid gap-6 p-5 xl:grid-cols-2">
               {page.sections.map((section) => (
@@ -317,7 +401,7 @@ export default function AdminPageText() {
                               type="text"
                               value={display}
                               maxLength={field.maxLength}
-                              disabled={Boolean(savingPage)}
+                              disabled={!canWrite || Boolean(savingPage)}
                               onChange={(event) => update(field, event.target.value)}
                               className="form-input mt-1 w-full"
                             />
@@ -326,7 +410,7 @@ export default function AdminPageText() {
                               rows={field.type === 'list' ? Math.max(3, Math.min(8, (values[field.key] as string[] | undefined)?.length || 3)) : 4}
                               value={display}
                               maxLength={field.type === 'list' ? undefined : field.maxLength}
-                              disabled={Boolean(savingPage)}
+                              disabled={!canWrite || Boolean(savingPage)}
                               onChange={(event) => update(field, event.target.value)}
                               className="form-input mt-1 w-full"
                             />

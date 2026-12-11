@@ -5,7 +5,8 @@ import ContactForm from '@/components/ContactForm';
 import { FOOTER_LINKS } from '@/lib/content/site';
 import { getCachedContactEmail, getCachedSiteIdentity, getCachedTheme } from '@/lib/db/queries-cache';
 import { DEFAULT_LOGO } from '@/lib/media';
-import { getCachedSiteContent, siteText } from '@/lib/site-content';
+import { getPublishedSiteContent } from '@/lib/published-site-content';
+import { siteText, type SiteContentValues } from '@/lib/site-content';
 
 async function getFooterLogo() {
   try {
@@ -16,7 +17,7 @@ async function getFooterLogo() {
   }
 }
 
-export default async function Footer() {
+export default async function Footer({ previewCopy }: { previewCopy?: SiteContentValues } = {}) {
   const [logoSrc, contactEmail, identity, copy] = await Promise.all([
     getFooterLogo(),
     getCachedContactEmail().catch(() => 'info@atlantasaddleclub.com'),
@@ -25,7 +26,7 @@ export default async function Footer() {
       motto: 'We Ride To Inspire',
       heroDescription: "Atlanta's premiere saddle club — promoting horsemanship, fellowship, education, and community across metro Atlanta.",
     })),
-    getCachedSiteContent(),
+    previewCopy ?? getPublishedSiteContent(),
   ]);
 
   return (

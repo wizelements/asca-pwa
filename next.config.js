@@ -62,6 +62,14 @@ const nextConfig = {
       ],
     },
     {
+      source: '/cms-preview/:path*',
+      headers: [
+        { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+        { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+        { key: 'Content-Security-Policy', value: "sandbox; frame-ancestors 'self'; form-action 'none'" },
+      ],
+    },
+    {
       source: '/api/:path*',
       headers: [{ key: 'Cache-Control', value: 'private, no-store, must-revalidate' }],
     },

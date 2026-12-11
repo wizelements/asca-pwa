@@ -1,4 +1,5 @@
-import { getCachedSiteContent, siteList } from '@/lib/site-content';
+import { getPublishedSiteContent } from '@/lib/published-site-content';
+import { siteList, type SiteContentValues } from '@/lib/site-content';
 
 function parseOfficer(value: string) {
   const [title = '', name = '', flag = ''] = value.split('|').map((part) => part.trim());
@@ -9,8 +10,8 @@ function parseOfficer(value: string) {
   };
 }
 
-export default async function OfficerList() {
-  const copy = await getCachedSiteContent();
+export default async function OfficerList({ previewCopy }: { previewCopy?: SiteContentValues } = {}) {
+  const copy = previewCopy ?? await getPublishedSiteContent();
   const officers = siteList(copy, 'about.officers.items')
     .map(parseOfficer)
     .filter((officer) => officer.title && officer.name);

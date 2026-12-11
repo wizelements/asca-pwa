@@ -8,7 +8,6 @@ import { getCachedSiteTagline, getCachedTheme } from '@/lib/db/queries-cache'
 import { ASCA_DEFAULT_THEME, resolveThemeSettings, themeSettingsToCss } from '@/lib/theme'
 import { getSiteUrl } from '@/lib/site-url'
 
-export const dynamic = 'force-static'
 export const revalidate = 60
 
 const poppins = Poppins({ subsets: ['latin'], weight: ['400', '600', '700', '800'], variable: '--font-poppins' })

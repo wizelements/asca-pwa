@@ -108,6 +108,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('home.final.cta', 'Button', 'Get Involved', 50),
         ],
       },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.home.title', 'Search title', "Atlanta Saddle Club Association | We Ride To Inspire", 120),
+          area('seo.home.description', 'Search description', "Atlanta Saddle Club Association promotes horsemanship, fellowship, education, community service, and equestrian experiences across metro Atlanta.", 320),
+        ],
+      },
     ],
   },
   {
@@ -174,6 +181,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('about.join.cta', 'Button', 'Get Involved', 50),
         ],
       },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.about.title', 'Search title', "About ASCA | Atlanta Saddle Club Association", 120),
+          area('seo.about.description', 'Search description', "Atlanta Saddle Club Association (ASCA) is Atlanta's premiere saddle club, sponsoring trail rides, riding lessons, camp outs, and community activities since 2020.", 320),
+        ],
+      },
     ],
   },
   {
@@ -229,6 +243,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('members.final.applyCta', 'Application button', 'ASCA Membership Application', 70),
         ],
       },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.members.title', 'Search title', "Meet Our Members | ASCA", 120),
+          area('seo.members.description', 'Search description', "Meet the members of the Atlanta Saddle Club Association — trail riders, horse owners, families, and horse lovers united by a passion for horses and community.", 320),
+        ],
+      },
     ],
   },
   {
@@ -269,6 +290,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
         fields: [
           text('involved.application.title', 'Application heading', 'ASCA Membership Application', 100),
           area('involved.final.body', 'Closing text', 'Ready to get started? Complete our membership application or contact us to learn more.', 350),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.get-involved.title', 'Search title', "Get Involved | ASCA", 120),
+          area('seo.get-involved.description', 'Search description', "There's a place for everyone at the Atlanta Saddle Club Association — become a member, attend an event, volunteer, or partner with us.", 320),
         ],
       },
     ],
@@ -316,6 +344,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('support.final.body', 'Closing thank-you', 'Thank you for supporting the Atlanta Saddle Club Association and helping us make a difference both in and out of the saddle.', 450),
         ],
       },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.support.title', 'Search title', "Support ASCA | Atlanta Saddle Club Association", 120),
+          area('seo.support.description', 'Search description', "Support the Atlanta Saddle Club Association. Your contributions fund horsemanship education, community outreach, and equestrian experiences across metro Atlanta.", 320),
+        ],
+      },
     ],
   },
   {
@@ -330,6 +365,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           text('calendar.label', 'Eyebrow', "Where You'll Find ASCA", 80),
           text('calendar.title', 'Heading', 'Event Calendar', 100),
           area('calendar.body', 'Body', 'Find upcoming ASCA meetings, hosted events, trail rides, parades, and community outreach activities.', 450),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.calendar.title', 'Search title', "Event Calendar | ASCA", 120),
+          area('seo.calendar.description', 'Search description', "Find upcoming Atlanta Saddle Club Association meetings, rides, outreach events, and community activities.", 320),
         ],
       },
     ],
@@ -349,6 +391,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('gallery.empty.body', 'Empty-state body', 'New albums from ASCA events and activities will appear here.', 320),
         ],
       },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.gallery.title', 'Search title', "Photo Gallery | ASCA", 120),
+          area('seo.gallery.description', 'Search description', "Photos from ASCA events, trail rides, and community activities. See our horses, riders, and members in action.", 320),
+        ],
+      },
     ],
   },
   {
@@ -364,6 +413,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('horses.hero.subtitle', 'Hero subtitle', 'Meet the heart of ASCA', 260),
           text('horses.empty.title', 'Empty-state title', 'No horse profiles yet', 100),
           area('horses.empty.body', 'Empty-state body', 'Check back soon to meet the horses at the heart of ASCA.', 320),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.horses.title', 'Search title', "Our Horses | ASCA", 120),
+          area('seo.horses.description', 'Search description', "Meet the horses of the Atlanta Saddle Club Association.", 320),
         ],
       },
     ],
@@ -401,6 +457,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           area('share.step2.body', 'Step 2 body', "Send the official website through your phone's normal share menu.", 240),
           text('share.step3.title', 'Step 3 title', '3 · Install', 60),
           area('share.step3.body', 'Step 3 body', 'Add ASCA to your home screen so the share center is always close by.', 240),
+        ],
+      },
+      {
+        label: 'Search result',
+        fields: [
+          text('seo.share.title', 'Search title', "Share ASCA | Atlanta Saddle Club Association", 120),
+          area('seo.share.description', 'Search description', "Share the Atlanta Saddle Club Association website, scan the official QR code, or install ASCA on your phone.", 320),
         ],
       },
     ],

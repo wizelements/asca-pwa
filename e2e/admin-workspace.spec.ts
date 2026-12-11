@@ -144,12 +144,12 @@ test.describe('authenticated admin client workspace', () => {
       const current = await page.request.get('/api/site-content');
       expect((await current.json()).values['shared.meeting.venue']).toBe(newVenue);
 
-      const home = await page.request.get('/');
-      expect(home.ok()).toBeTruthy();
-      expect(await home.text()).toContain(newVenue);
-      const about = await page.request.get('/about');
-      expect(about.ok()).toBeTruthy();
-      expect(await about.text()).toContain(newVenue);
+      for (const path of ['/', '/about']) {
+        await expect.poll(async () => {
+          const response = await page.request.get(path);
+          return response.ok() && (await response.text()).includes(newVenue);
+        }).toBe(true);
+      }
     } finally {
       const restore = await page.request.post('/api/site-content', {
         data: {
@@ -219,22 +219,52 @@ test.describe('authenticated admin client workspace', () => {
     await expect(page.getByRole('heading', { name: 'About ASCA', exact: true })).toBeVisible();
     await page.getByLabel('Which website page would you like to edit?').selectOption('shared');
     await expect(page.getByRole('heading', { name: 'Shared Site Copy', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: /View public page/ }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: /View published page/ }).first()).toBeVisible();
     await expect(page.getByText(/dynamic records such as Events, Gallery Albums, Horses, Members/i)).toBeVisible();
   });
 
-  test('an officer can inspect and restore a published text change from history', async ({ page }) => {
+  test('an officer can reopen a private draft, preview the actual page, publish, and restore', async ({ page, browser }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
-    const key = 'about.hero.subtitle';
-    const original = (await (await page.request.get('/api/site-content')).json()).values[key];
+    const key = 'members.hero.subtitle';
+    const titleKey = 'seo.members.title';
+    const originalValues = (await (await page.request.get('/api/site-content')).json()).values;
+    const original = originalValues[key];
+    const originalTitle = originalValues[titleKey];
     const changed = `SyntheticHistory${Date.now()}${'X'.repeat(110)}`;
+    const draftTitle = `Synthetic search title for members ${Date.now()}`;
     try {
-      await page.goto('/admin/content');
-      await page.getByLabel('Which website page would you like to edit?').selectOption('about');
+      await page.goto('/admin/content?page=members');
       await page.getByRole('textbox', { name: /^Subtitle\b/ }).first().fill(changed);
-      await page.getByRole('button', { name: 'Save page text' }).click();
-      await expect(page.getByText('About ASCA text saved.', { exact: false })).toBeVisible();
+      await page.getByRole('textbox', { name: /^Search title\b/ }).fill(draftTitle);
+      await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+      await expect(page.getByText('Draft saved.', { exact: false })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('textbox', { name: /^Subtitle\b/ }).first()).toHaveValue(changed);
+      expect(await (await page.request.get('/members')).text()).not.toContain(changed);
+      expect(await (await page.request.get('/members')).text()).not.toContain(draftTitle);
+      await page.getByRole('button', { name: 'Preview draft' }).click();
+      const frame = page.frameLocator('iframe[title="Private preview of Meet ASCA"]');
+      await expect(frame.getByRole('heading', { name: 'Meet Our Members', level: 1 })).toBeVisible();
+      await expect(frame.getByText(changed, { exact: true })).toBeVisible();
+      const src = await page.locator('iframe[title="Private preview of Meet ASCA"]').getAttribute('src');
+      const guest = await browser.newContext();
+      try {
+        const previewUrl = new URL(src!, page.url()).href;
+        const signedOut = await guest.request.get(previewUrl);
+        expect(await signedOut.text()).not.toContain(changed);
+        const signedIn = await page.request.get(previewUrl);
+        expect(signedIn.headers()['cache-control']).toContain('no-store');
+        expect(await signedIn.text()).toContain(`<title>${draftTitle}</title>`);
+      } finally {
+        await guest.close();
+      }
+      await page.getByRole('button', { name: 'Publish draft' }).click();
+      await expect(page.getByText('Meet ASCA text published.', { exact: false })).toBeVisible();
+      await expect.poll(async () => {
+        const html = await (await page.request.get('/members')).text();
+        return html.includes(changed) && html.includes(`<title>${draftTitle}</title>`);
+      }).toBe(true);
 
       const entry = page.locator('li').filter({ hasText: changed });
       await expect(entry).toHaveCount(1);
@@ -245,19 +275,47 @@ test.describe('authenticated admin client workspace', () => {
       await entry.getByRole('button', { name: 'Restore previous text' }).click();
       await expect(page.getByText('Previous text restored.', { exact: false })).toBeVisible();
       await expect(page.getByRole('textbox', { name: /^Subtitle\b/ }).first()).toHaveValue(original);
-      const rendered = await page.request.get('/about');
-      expect(await rendered.text()).toContain(original);
-      const history = await page.request.get('/api/site-content?historyPage=about');
+      await expect.poll(async () => {
+        const html = await (await page.request.get('/members')).text();
+        return html.includes(original) && !html.includes(changed);
+      }).toBe(true);
+      const history = await page.request.get('/api/site-content?historyPage=members');
       expect((await history.json()).history.some((item: { restoredFrom: number | null }) => item.restoredFrom === entryId)).toBeTruthy();
     } finally {
       const current = await page.request.get('/api/site-content');
-      if (current.ok() && (await current.json()).values[key] === changed) {
+      const values = current.ok() ? (await current.json()).values : {};
+      const updates = Object.fromEntries([
+        [key, changed, original], [titleKey, draftTitle, originalTitle],
+      ].filter(([field, proposed]) => values[field] === proposed).map(([field, , previous]) => [field, previous]));
+      if (Object.keys(updates).length) {
         const restored = await page.request.post('/api/site-content', {
-          data: { updates: { [key]: original }, expectedValues: { [key]: changed } },
+          data: { updates, expectedValues: Object.fromEntries(Object.keys(updates).map((field) => [field, values[field]])) },
         });
         expect(restored.ok()).toBeTruthy();
       }
+      const stored = await page.request.get('/api/site-content?drafts=1');
+      const draft = stored.ok() ? (await stored.json()).drafts.find((item: { pageId: string }) => item.pageId === 'members') : null;
+      if (draft) {
+        const discarded = await page.request.post('/api/site-content', {
+          data: { action: 'discardDraft', pageId: 'members', version: draft.version },
+        });
+        expect(discarded.ok()).toBeTruthy();
+      }
     }
+  });
+
+  test('viewer signs in to read-only Page Text with write and other admin access denied', async ({ page }) => {
+    await page.goto('/admin/login');
+    await page.getByLabel('Email', { exact: true }).fill('e2e-viewer@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(['E2E', 'Viewer', 'Only', '2026'].join('-'));
+    await page.getByRole('button', { name: 'Sign In', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/content$/);
+    await expect(page.getByRole('heading', { name: 'Page Text', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
+    expect((await page.request.get('/api/site-content?drafts=1')).status()).toBe(403);
+    expect((await page.request.post('/api/site-content', { data: { action: 'saveDraft' } })).status()).toBe(403);
+    await page.goto('/admin/events');
+    await expect(page).toHaveURL(/\/unauthorized$/);
   });
 
   test('stale Page Text saves preserve newer public text and keep the losing edit available', async ({ page, browser }) => {
@@ -281,11 +339,14 @@ test.describe('authenticated admin client workspace', () => {
       await expect(secondTitle).toHaveValue(originalTitle);
 
       await firstTitle.fill(publishedTitle);
-      await page.getByRole('button', { name: 'Save page text' }).click();
-      await expect(page.getByText('About ASCA text saved.', { exact: false })).toBeVisible();
+      await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+      await expect(page.getByText('Draft saved.', { exact: false })).toBeVisible();
+      await page.getByRole('button', { name: 'Preview draft' }).click();
+      await page.getByRole('button', { name: 'Publish draft' }).click();
+      await expect(page.getByText('About ASCA text published.', { exact: false })).toBeVisible();
       await secondTitle.fill(staleTitle);
       const rejection = other.waitForResponse((response) => response.url().endsWith('/api/site-content') && response.request().method() === 'POST');
-      await other.getByRole('button', { name: 'Save page text' }).click();
+      await other.getByRole('button', { name: 'Save draft', exact: true }).click();
       expect((await rejection).status()).toBe(409);
       await expect(other.getByText('Someone changed this text', { exact: false })).toBeVisible();
       await expect(secondTitle).toHaveValue(staleTitle);

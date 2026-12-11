@@ -19,6 +19,7 @@ describe('client-editable site content', () => {
     const migration = readFileSync(join(root, 'drizzle/0005_add_site_content.sql'), 'utf8');
     await db.executeMultiple(migration);
     await db.executeMultiple(readFileSync(join(root, 'drizzle/0006_add_site_content_history.sql'), 'utf8'));
+    await db.executeMultiple(readFileSync(join(root, 'drizzle/0007_add_site_content_drafts.sql'), 'utf8'));
     process.env.TURSO_DATABASE_URL = `file:${dbPath}`;
     process.env.TURSO_AUTH_TOKEN = '';
     getDb.__testClient = db;
@@ -73,6 +74,10 @@ describe('client-editable site content', () => {
     await assert.rejects(
       () => updateSiteContent({ 'members.reasons.items': 'not-a-list' }, 1),
       /must be a list/
+    );
+    await assert.rejects(
+      () => updateSiteContent({ 'about.hero.title': '<script>test</script>' }, 1),
+      /must be plain text/
     );
     await assert.rejects(
       () => updateSiteContent({ 'about.officers.items': ['President only, missing delimiter'] }, 1),
@@ -294,6 +299,52 @@ describe('client-editable site content', () => {
       getDb.__testClient = db;
       await legacy.close();
       try { unlinkSync(legacyPath); } catch {}
+    }
+  });
+
+  it('keeps drafts private and publishes only the current version with its unchanged baseline', async () => {
+    const { getSiteContent, SiteContentConflictError } = await import('../../lib/site-content.ts');
+    const { saveSiteContentDraft, publishSiteContentDraft, readSiteContentPreview, listSiteContentDrafts } =
+      await import('../../lib/site-content-drafts.ts');
+    const key = 'about.hero.title';
+    const original = (await getSiteContent())[key];
+    const changes = { [key]: 'Private proposal' };
+    const baseline = { [key]: original };
+    const draft = await saveSiteContentDraft(1, 'about', null, changes, baseline);
+    assert.equal((await getSiteContent())[key], original);
+    assert.equal((await readSiteContentPreview(1, 'about', draft.version))[key], changes[key]);
+    assert.equal(await readSiteContentPreview(2, 'about', draft.version), null);
+    await assert.rejects(() => saveSiteContentDraft(1, 'members', null, changes, baseline), /Unknown page text field/);
+    await assert.rejects(
+      () => saveSiteContentDraft(1, 'about', null, changes, baseline), SiteContentConflictError
+    );
+
+    const otherDraft = await saveSiteContentDraft(2, 'about', null, { [key]: 'Other editor' }, baseline);
+    await publishSiteContentDraft(1, 'Test officer', 'about', draft.version);
+    assert.equal((await getSiteContent())[key], changes[key]);
+    assert.equal(await readSiteContentPreview(1, 'about', draft.version), null);
+    assert.deepEqual(await listSiteContentDrafts(1), []);
+    await assert.rejects(() => publishSiteContentDraft(1, 'Test officer', 'about', draft.version), SiteContentConflictError);
+    await assert.rejects(() => publishSiteContentDraft(2, 'Other editor', 'about', otherDraft.version), SiteContentConflictError);
+    assert.equal((await listSiteContentDrafts(2))[0].version, otherDraft.version);
+  });
+
+  it('keeps the draft and existing public text when publishing cannot record history', async () => {
+    const { getSiteContent } = await import('../../lib/site-content.ts');
+    const { saveSiteContentDraft, publishSiteContentDraft, listSiteContentDrafts, discardSiteContentDraft } =
+      await import('../../lib/site-content-drafts.ts');
+    const key = 'about.hero.title';
+    const original = (await getSiteContent())[key];
+    const draft = await saveSiteContentDraft(1, 'about', null, { [key]: 'Failed publication' }, { [key]: original });
+    await db.execute(`CREATE TRIGGER reject_draft_history BEFORE INSERT ON site_content_history
+      BEGIN SELECT RAISE(ABORT, 'synthetic history failure'); END`);
+    try {
+      await assert.rejects(() => publishSiteContentDraft(1, 'Test officer', 'about', draft.version), /synthetic history failure/);
+      assert.equal((await getSiteContent())[key], original);
+      assert.equal((await listSiteContentDrafts(1))[0].version, draft.version);
+    } finally {
+      await db.execute('DROP TRIGGER reject_draft_history');
+      await discardSiteContentDraft(1, 'about', draft.version);
     }
   });
 });
