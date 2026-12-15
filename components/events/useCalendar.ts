@@ -104,7 +104,7 @@ export function useCalendar({ events, defaultEventId }: UseCalendarOptions) {
       const match = sortedEvents.find((event) => matchesEventPermalink(event, defaultEventId));
       if (match) return match;
     }
-    return getNextKnownEvent(sortedEvents) || sortedEvents[0] || null;
+    return getNextKnownEvent(sortedEvents);
   });
   const [mobileDaySelected, setMobileDaySelected] = useState<Date | null>(null);
 

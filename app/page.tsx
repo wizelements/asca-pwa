@@ -59,20 +59,18 @@ export default async function Home() {
           imageAlt={hero.alt}
           title={identity.motto}
           subtitle={identity.heroDescription}
+          cta={{ text: siteText(copy, 'home.cta.meeting'), link: '/where-to-find-us' }}
         />
 
-        {/* Meeting callout + primary CTAs */}
+        {/* Meeting details and secondary actions */}
         <section className="py-16">
           <div className="container max-w-4xl">
             <MeetingCallout />
-            <div className="mt-8 flex flex-col flex-wrap items-center justify-center gap-4 sm:flex-row">
-              <Link href="/where-to-find-us" className="btn-primary">
-                {siteText(copy, 'home.cta.meeting')}
-              </Link>
-              <Link href="/members" className="btn-secondary">
+            <div className="mt-4 flex flex-wrap justify-center gap-x-8">
+              <Link href="/members" className="inline-flex min-h-11 items-center font-semibold text-brand-forest underline decoration-brand-border-strong underline-offset-4 hover:decoration-current">
                 {siteText(copy, 'home.cta.member')}
               </Link>
-              <Link href="/support-asca" className="btn-accent">
+              <Link href="/support-asca" className="inline-flex min-h-11 items-center font-semibold text-brand-forest underline decoration-brand-border-strong underline-offset-4 hover:decoration-current">
                 {siteText(copy, 'home.cta.support')}
               </Link>
             </div>
@@ -105,7 +103,7 @@ export default async function Home() {
                     >
                       <Image
                         src={album.coverUrl || '/images/gallery/placeholder.svg'}
-                        alt={album.title}
+                        alt=""
                         fill
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
