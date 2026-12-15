@@ -264,6 +264,12 @@ test.describe('authenticated admin client workspace', () => {
       expect(await (await page.request.get('/members')).text()).not.toContain(changed);
       expect(await (await page.request.get('/members')).text()).not.toContain(draftTitle);
       expect(await (await page.request.get('/members')).text()).not.toContain(`href="${draftLink}"`);
+      await page.route('**/cms-preview/**', (route) => route.fulfill({ status: 503, body: 'Preview unavailable' }));
+      await page.getByRole('button', { name: 'Preview draft' }).click();
+      await expect(page.getByText('Preview could not load.', { exact: false })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Publish draft' })).toBeDisabled();
+      await page.getByRole('button', { name: 'Close preview' }).click();
+      await page.unroute('**/cms-preview/**');
       await page.getByRole('button', { name: 'Preview draft' }).click();
       const frame = page.frameLocator('iframe[title="Private preview of Meet ASCA"]');
       await expect(frame.getByRole('heading', { name: 'Meet Our Members', level: 1 })).toBeVisible();

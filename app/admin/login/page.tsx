@@ -30,7 +30,9 @@ export default function AdminLogin() {
         return;
       }
 
-      router.replace(data.user?.role === 'viewer' ? '/admin/content' : '/admin');
+      const returnTo = new URLSearchParams(window.location.search).get('returnTo');
+      if (data.user?.role === 'viewer') router.replace('/admin/content');
+      else router.replace(returnTo === 'members' ? '/admin/members' : '/admin');
       router.refresh();
     } catch {
       setError('We could not sign you in. Please check your connection and try again.');

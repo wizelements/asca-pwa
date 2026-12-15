@@ -56,7 +56,7 @@ export default async function HorsesPage({ searchParams, previewCopy }: HorsesPa
     previewCopy ?? getPublishedSiteContent(),
     getPublicManagedImages(),
   ]);
-  const heroImage = getManagedImage(siteImages, 'gallery.hero');
+  const heroImage = getManagedImage(siteImages, 'horses.hero');
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
@@ -83,7 +83,7 @@ export default async function HorsesPage({ searchParams, previewCopy }: HorsesPa
                     {horse.primaryUrl ? (
                       <Image
                         src={horse.primaryUrl}
-                        alt={horse.name}
+                        alt=""
                         width={600}
                         height={450}
                         className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"

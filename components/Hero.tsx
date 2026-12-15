@@ -9,6 +9,7 @@ interface HeroProps {
   cta?: {
     text: string;
     link: string;
+    newTab?: boolean;
   };
   darken?: boolean;
 }
@@ -68,7 +69,12 @@ export default async function Hero({
             </p>
           )}
           {cta && (
-            <a href={cta.link} className="btn-accent mt-8 inline-flex min-h-[48px]">
+            <a
+              href={cta.link}
+              target={cta.newTab ? '_blank' : undefined}
+              rel={cta.newTab ? 'noopener noreferrer' : undefined}
+              className="btn-accent mt-8 min-h-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+            >
               {cta.text}
             </a>
           )}

@@ -322,7 +322,10 @@ export default function EventCalendar({ events }: EventCalendarProps) {
                 onOpenModal={() => setModalOpen(true)}
               />
             ) : (
-              <p className="text-brand-fg-secondary">Select an event to view details.</p>
+              <>
+                <h3 id="event-details-heading" className="text-lg font-bold text-brand-fg-primary">Event details</h3>
+                <p className="mt-2 text-brand-fg-secondary">Select an event to view details.</p>
+              </>
             )}
             <div className="mt-6 border-t border-brand-border-subtle pt-5">
               <h4 className="mb-3 text-sm font-bold uppercase tracking-wide text-brand-forest">

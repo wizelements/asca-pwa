@@ -54,5 +54,10 @@ export default async function PreviewPage({ params, searchParams }: PreviewProps
   const { pageId } = await params;
   const { version } = await searchParams;
   const { Page, copy } = await getAuthorizedPreview(pageId, version);
-  return <Page previewCopy={copy} />;
+  return (
+    <>
+      <Page previewCopy={copy} />
+      <span hidden data-site-content-preview={version} />
+    </>
+  );
 }

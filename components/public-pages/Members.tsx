@@ -6,19 +6,19 @@ import ManagedImage from '@/components/media/ManagedImage';
 import { MEMBERSHIP_APPLICATION_URL } from '@/lib/content/site';
 import { getManagedImage } from '@/lib/media';
 import { getPublicManagedImages } from '@/lib/public-content';
-import { getCachedActiveMemberCount } from '@/lib/db/queries-cache';
+import { getCachedPublicMemberCount } from '@/lib/db/queries-cache';
 import { getPublishedSiteContent } from '@/lib/published-site-content';
 import { siteList, siteText, type SiteContentValues } from '@/lib/site-content';
 
 export default async function Members({ previewCopy }: { previewCopy?: SiteContentValues } = {}) {
-  const [images, activeMemberCount, copy] = await Promise.all([
+  const [images, memberCount, copy] = await Promise.all([
     getPublicManagedImages(),
-    getCachedActiveMemberCount().catch(() => null),
+    getCachedPublicMemberCount().catch(() => null),
     previewCopy ?? getPublishedSiteContent(),
   ]);
   const publicFacts = [
     { label: siteText(copy, 'members.fact.yearsLabel'), value: siteText(copy, 'members.fact.years') },
-    { label: siteText(copy, 'members.fact.countLabel'), value: activeMemberCount !== null ? String(activeMemberCount) : '—' },
+    { label: siteText(copy, 'members.fact.countLabel'), value: memberCount !== null ? String(memberCount) : '—' },
     { label: siteText(copy, 'members.fact.trailsLabel'), value: siteText(copy, 'members.fact.trails') },
     { label: siteText(copy, 'members.fact.paradesLabel'), value: siteText(copy, 'members.fact.parades') },
     { label: siteText(copy, 'members.fact.givingLabel'), value: siteText(copy, 'members.fact.giving') },
@@ -38,6 +38,11 @@ export default async function Members({ previewCopy }: { previewCopy?: SiteConte
           imageAlt={hero.alt}
           title={siteText(copy, 'members.hero.title')}
           subtitle={siteText(copy, 'members.hero.subtitle')}
+          cta={{
+            text: siteText(copy, 'members.final.applyCta'),
+            link: MEMBERSHIP_APPLICATION_URL,
+            newTab: true,
+          }}
         />
 
         {/* Main copy */}
@@ -126,14 +131,6 @@ export default async function Members({ previewCopy }: { previewCopy?: SiteConte
               <Link href={siteText(copy, 'members.final.shareLink')} className="btn-secondary border-white text-white hover:bg-white/10">
                 {siteText(copy, 'members.final.shareCta')}
               </Link>
-              <a
-                href={MEMBERSHIP_APPLICATION_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-secondary border-white text-white hover:bg-white/10"
-              >
-                {siteText(copy, 'members.final.applyCta')}
-              </a>
             </div>
           </div>
         </section>

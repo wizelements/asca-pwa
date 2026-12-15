@@ -84,9 +84,10 @@ export async function isSiteContentWritable(): Promise<boolean> {
   try {
     await getDb().execute('SELECT 1 FROM site_content LIMIT 1');
     await getDb().execute('SELECT 1 FROM site_content_history LIMIT 1');
+    await getDb().execute('SELECT 1 FROM site_content_drafts LIMIT 1');
     return true;
   } catch (error) {
-    if (error instanceof Error && /no such table:\s*site_content(?:_history)?/i.test(error.message)) return false;
+    if (error instanceof Error && /no such table:\s*site_content(?:_history|_drafts)?\b/i.test(error.message)) return false;
     throw error;
   }
 }

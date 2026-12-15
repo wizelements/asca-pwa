@@ -624,7 +624,7 @@ export async function updateMember(id: number, data: Partial<Member>): Promise<M
       JSON.stringify(merged.roles),
       Number(merged.isActive),
       Number(merged.isVerified),
-      merged.joinDate ? Math.floor(merged.joinDate.getTime() / 1000) : Math.floor(Date.now() / 1000),
+      merged.joinDate ? Math.floor(merged.joinDate.getTime() / 1000) : null,
       id,
     ],
   });

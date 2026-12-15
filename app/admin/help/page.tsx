@@ -30,7 +30,7 @@ const sections = [
     href: '/admin/members',
     purpose: 'Official ASCA member records, including roles, join date, photo, bio, active status, and verification state.',
     workflow: 'Update the member record when membership details change. Prefer inactive status over deleting a historical member when the record should be retained.',
-    publicEffect: 'Individual member records stay private. Only the count of records marked Active is used publicly on the Meet ASCA page.',
+    publicEffect: 'Member records stay private. Meet ASCA shows the active roster total once the initial list is complete.',
   },
   {
     label: 'Tasks',

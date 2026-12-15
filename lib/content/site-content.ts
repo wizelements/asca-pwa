@@ -87,13 +87,13 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
         fields: [
           text('home.connect.title', 'Connect title', 'Connect', 60),
           text('home.connect.label', 'Connect label', 'We are a community of horsemen', 100),
-          area('home.connect.body', 'Connect body', 'Connection is at the heart of everything we do. Through shared experiences with horses, our members build friendships, develop trust, and become part of a supportive community. The unique bond between horse and rider encourages personal growth, confidence, and a deeper understanding of oneself and others.', 900),
+          area('home.connect.body', 'Connect body', 'Our time with horses brings people together. Members build friendships, develop trust, and find a community to ride with.', 900),
           text('home.learn.title', 'Learn title', 'Learn', 60),
           text('home.learn.label', 'Learn label', 'Horsemanship for every level', 100),
-          area('home.learn.body', 'Learn body', "Learning never stops when horses are involved. Members gain hands-on knowledge in horsemanship, riding, horse care, safety, trail etiquette, and leadership. Whether you're new to horses or have years of experience, our club provides opportunities to expand your skills, share knowledge, and grow your confidence through education and experience. Every ride, event, and activity offers an opportunity to learn something new.", 1100),
+          area('home.learn.body', 'Learn body', 'Build confidence at any experience level through hands-on riding, horse care, safety, and trail etiquette.', 1100),
           text('home.give.title', 'Give title', 'Give', 60),
           text('home.give.label', 'Give label', 'Serving our community', 100),
-          area('home.give.body', 'Give body', 'Our club believes in giving back to the community. Funds raised through our events help us provide educational opportunities, support local initiatives, and create meaningful experiences for both the young and the young at heart. Together, we strive to make a positive impact. We welcome your donations to support our efforts.', 900),
+          area('home.give.body', 'Give body', 'Proceeds from club events support education, local initiatives, and community programs for all ages.', 900),
           text('home.give.cta', 'Give button', 'Donate', 50),
           link('home.give.link', 'Give button destination', '/support-asca'),
         ],
@@ -220,6 +220,7 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
         fields: [
           text('members.hero.title', 'Title', 'Meet Our Members', 100),
           area('members.hero.subtitle', 'Subtitle', 'United by a shared passion for horses, adventure, and community.', 260),
+          text('members.final.applyCta', 'Application button', 'Apply for Membership', 70),
         ],
       },
       {
@@ -268,7 +269,6 @@ export const SITE_CONTENT_PAGES: SiteContentPageDefinition[] = [
           link('members.final.eventsLink', 'Events button destination', '/where-to-find-us'),
           text('members.final.shareCta', 'Share button', 'Share ASCA', 50),
           link('members.final.shareLink', 'Share button destination', '/share'),
-          text('members.final.applyCta', 'Application button', 'ASCA Membership Application', 70),
         ],
       },
       {

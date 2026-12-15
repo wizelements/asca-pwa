@@ -41,6 +41,7 @@ export default function PageTextEditor({ fixedPageId }: { fixedPageId?: 'meeting
   const [canWrite, setCanWrite] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, SiteContentDraft>>({});
   const [previewing, setPreviewing] = useState(false);
+  const [previewResult, setPreviewResult] = useState<{ version: string; ready: boolean } | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyError, setHistoryError] = useState('');
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -72,7 +73,7 @@ export default function PageTextEditor({ fixedPageId }: { fixedPageId?: 'meeting
       if (res.status === 401) { logout(); return; }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Unable to load page text.');
-      if (data.writable === false) throw new Error('Page text and history storage need to be set up before editing. Contact the site administrator.');
+      if (data.writable === false) throw new Error('Page text, draft, and history storage need to be set up before editing. Contact the site administrator.');
       const next: Values = { ...defaults, ...(data.values || {}) };
       let personalDrafts: SiteContentDraft[] = [];
       if (data.canWrite === true) {
@@ -186,6 +187,7 @@ export default function PageTextEditor({ fixedPageId }: { fixedPageId?: 'meeting
   };
 
   const activeDraft = drafts[selectedPageId];
+  const previewReady = previewResult?.ready && previewResult.version === activeDraft?.version;
   const hasUnsavedEdits = SITE_CONTENT_PAGES.some((page) => isDirty(page.id));
 
   useEffect(() => {
@@ -201,7 +203,7 @@ export default function PageTextEditor({ fixedPageId }: { fixedPageId?: 'meeting
     if (!page || savingPage || historyLoadingMore || !canWrite) return;
     const fields = page.sections.flatMap((section) => section.fields);
     const changed = fields.filter(({ key }) => JSON.stringify(values[key]) !== JSON.stringify(savedValues[key]));
-    if (action === 'publishDraft' && (!draft || !previewing || isDirty(pageId))) return;
+    if (action === 'publishDraft' && (!draft || !previewing || !previewReady || isDirty(pageId))) return;
     if (action === 'discardDraft' && (!draft || !window.confirm('Discard this saved draft and its unsaved edits?'))) return;
     if (action === 'saveDraft' && !isDirty(pageId)) return;
     // Saving a draft after reverting every field removes the empty draft.
@@ -352,7 +354,10 @@ export default function PageTextEditor({ fixedPageId }: { fixedPageId?: 'meeting
                     <button type="button" className="btn-admin-secondary"
                       disabled={Boolean(savingPage) || isDirty(page.id)}
                       aria-expanded={previewing} aria-controls="page-text-preview"
-                      onClick={() => setPreviewing((open) => !open)}>
+                      onClick={() => {
+                        setPreviewResult(null);
+                        setPreviewing((open) => !open);
+                      }}>
                       {previewing ? 'Close preview' : 'Preview draft'}
                     </button>
                     <button type="button" className="btn-admin-secondary"
@@ -372,7 +377,23 @@ export default function PageTextEditor({ fixedPageId }: { fixedPageId?: 'meeting
                   title={`Private preview of ${page.label}`}
                   sandbox=""
                   src={`/cms-preview/${encodeURIComponent(page.id)}?version=${encodeURIComponent(activeDraft.version)}`}
+                  onLoad={async (event) => {
+                    const frame = event.currentTarget;
+                    const version = activeDraft.version;
+                    let ready = false;
+                    try {
+                      // The sandboxed frame is opaque to the editor. Verify the same private URL independently.
+                      const response = await fetch(frame.src, { cache: 'no-store' });
+                      ready = response.ok && (await response.text()).includes(`data-site-content-preview="${version}"`);
+                    } catch {
+                      // Leave publishing disabled when the preview cannot be confirmed.
+                    }
+                    if (frame.isConnected) setPreviewResult({ version, ready });
+                  }}
                 />
+                {previewResult?.version === activeDraft.version && !previewResult.ready && (
+                  <p role="alert" className="mt-3 text-sm text-red-800">Preview could not load. Close it and open Preview draft to try again.</p>
+                )}
                 <dl className="mt-4 space-y-3">
                   {page.sections.flatMap((section) => section.fields
                     .filter(({ key }) => activeDraft.updates[key] !== undefined)
@@ -389,7 +410,7 @@ export default function PageTextEditor({ fixedPageId }: { fixedPageId?: 'meeting
                     )))}
                 </dl>
                 <button type="button" className="btn-admin-primary mt-4"
-                  disabled={Boolean(savingPage) || historyLoadingMore || isDirty(page.id)}
+                  disabled={!previewReady || Boolean(savingPage) || historyLoadingMore || isDirty(page.id)}
                   onClick={() => void changeDraft(page.id, 'publishDraft')}>Publish draft</button>
               </section>
             )}

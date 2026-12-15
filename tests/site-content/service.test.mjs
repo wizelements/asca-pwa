@@ -306,6 +306,8 @@ describe('client-editable site content', () => {
       );
       assert.equal((await getSiteContent())[key], original);
       await legacy.executeMultiple(readFileSync(join(root, 'drizzle/0006_add_site_content_history.sql'), 'utf8'));
+      assert.equal(await isSiteContentWritable(), false);
+      await legacy.executeMultiple(readFileSync(join(root, 'drizzle/0007_add_site_content_drafts.sql'), 'utf8'));
       assert.equal(await isSiteContentWritable(), true);
       await updateSiteContent({ [key]: 'Safe edit' }, 1, { [key]: original }, 'Test officer');
       assert.equal((await getSiteContent())[key], 'Safe edit');

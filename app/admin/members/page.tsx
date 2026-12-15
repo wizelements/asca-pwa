@@ -45,7 +45,7 @@ const emptyMember: MemberFormState = {
 };
 
 function toDateInput(value?: string) {
-  if (!value) return new Date().toISOString().slice(0, 10);
+  if (!value) return '';
   return new Date(value).toISOString().slice(0, 10);
 }
 
@@ -62,6 +62,10 @@ export default function AdminMembers() {
   const [form, setForm] = useState<MemberFormState>(emptyMember);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [names, setNames] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importMessage, setImportMessage] = useState('');
+  const [importError, setImportError] = useState('');
 
   useEffect(() => {
     fetchMembers();
@@ -87,6 +91,57 @@ export default function AdminMembers() {
       setError('Unable to load members.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadNameFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setImportMessage('');
+    setImportError('');
+    if (!/\.(csv|txt)$/i.test(file.name) || file.size > 100_000) {
+      setImportError('Choose a small CSV or TXT file with one name per row.');
+      return;
+    }
+    try {
+      setNames(await file.text());
+    } catch {
+      setImportError('Could not read that file. You can paste the names instead.');
+    }
+  };
+
+  const uploadNames = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setImporting(true);
+    setImportMessage('');
+    setImportError('');
+    try {
+      const token = getAdminToken();
+      const response = await fetch('/api/members/import', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: names,
+      });
+      if (response.status === 401) {
+        logout();
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok) {
+        setImportError(result.error || 'Could not upload the names.');
+        return;
+      }
+      setNames('');
+      setImportMessage(`${result.added} added.${result.skipped ? ` ${result.skipped} matching names skipped.` : ''}`);
+      await fetchMembers();
+    } catch {
+      setImportError('Could not upload the names. You can try the same list again.');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -195,13 +250,44 @@ export default function AdminMembers() {
         <div>
           <h1 className="text-4xl font-bold text-brand-fg-primary">Member Records</h1>
           <p className="mt-1 text-sm text-brand-fg-secondary">
-            Manage ASCA&apos;s private roster. Individual names, emails, bios, and photos are not published as a directory. The number of records marked Active updates the public member count on Meet ASCA.
+            Manage ASCA&apos;s private roster. Meet ASCA shows the total member count.
           </p>
         </div>
         <button onClick={openCreate} className="rounded-lg bg-brand-forest px-6 py-2 font-semibold text-white hover:bg-brand-forest-muted">
           + Add Member Record
         </button>
       </div>
+
+      <form onSubmit={uploadNames} className="max-w-2xl space-y-3 rounded-xl border border-admin-border-subtle bg-admin-surface p-5">
+        <h2 className="text-xl font-bold text-admin-fg-primary">Upload member names</h2>
+        <p id="member-names-help" className="text-sm text-admin-fg-secondary">
+          One full name per row. Choose a CSV or TXT file, or paste names from Excel or Word.
+        </p>
+        <input
+          type="file"
+          aria-label="Choose member name file"
+          accept=".csv,.txt,text/csv,text/plain"
+          disabled={importing}
+          className="block w-full text-sm text-admin-fg-primary file:mr-3 file:rounded-lg file:border-0 file:bg-admin-bg-body file:px-4 file:py-3 file:font-semibold"
+          onChange={loadNameFile}
+        />
+        <label className="block text-sm font-semibold text-admin-fg-primary" htmlFor="member-names">Member names</label>
+        <textarea
+          id="member-names"
+          aria-describedby="member-names-help"
+          rows={5}
+          maxLength={32000}
+          value={names}
+          onChange={(event) => setNames(event.target.value)}
+          disabled={importing}
+          className="form-input w-full"
+        />
+        <button type="submit" className="btn-admin-primary min-h-11" disabled={importing || !names.trim()}>
+          {importing ? 'Adding names…' : 'Add names'}
+        </button>
+        {importMessage && <p role="status" className="text-sm text-green-800">{importMessage}</p>}
+        {importError && <p role="alert" className="text-sm text-red-800">{importError}</p>}
+      </form>
 
       {message && <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{message}</div>}
       {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
@@ -271,12 +357,12 @@ export default function AdminMembers() {
                   <input type="text" value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} className="w-full rounded-lg border border-brand-border-subtle bg-brand-bg-body px-4 py-2 text-brand-fg-primary" required />
                 </div>
                 <div>
-                  <label className="mb-1 block text-sm font-semibold text-brand-fg-primary">Last Name *</label>
-                  <input type="text" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} className="w-full rounded-lg border border-brand-border-subtle bg-brand-bg-body px-4 py-2 text-brand-fg-primary" required />
+                  <label className="mb-1 block text-sm font-semibold text-brand-fg-primary">Last Name</label>
+                  <input type="text" value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} className="w-full rounded-lg border border-brand-border-subtle bg-brand-bg-body px-4 py-2 text-brand-fg-primary" />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-semibold text-brand-fg-primary">Email *</label>
-                  <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full rounded-lg border border-brand-border-subtle bg-brand-bg-body px-4 py-2 text-brand-fg-primary" required />
+                  <label className="mb-1 block text-sm font-semibold text-brand-fg-primary">Email</label>
+                  <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full rounded-lg border border-brand-border-subtle bg-brand-bg-body px-4 py-2 text-brand-fg-primary" />
                 </div>
                 <div>
                   <label className="mb-1 block text-sm font-semibold text-brand-fg-primary">Join Date</label>
