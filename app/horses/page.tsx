@@ -11,13 +11,15 @@ import { notFound } from 'next/navigation';
 import Breadcrumbs from '@/components/gallery/Breadcrumbs';
 import PublicEmptyState from '@/components/gallery/PublicEmptyState';
 import { getCachedSiteContent, siteText } from '@/lib/site-content';
+import { getPublicManagedImages } from '@/lib/public-content';
+import { getManagedImage } from '@/lib/media';
 
 interface HorsesPageProps {
   searchParams?: Promise<{ page?: string }>;
 }
 
 export const metadata: Metadata = {
-  title: 'Our Horses | ASCA',
+  title: 'Our Horses',
   description: 'Meet the horses of the Atlanta Saddle Club Association.',
 };
 
@@ -30,11 +32,13 @@ export default async function HorsesPage({ searchParams }: HorsesPageProps) {
   const page = Math.max(1, Number(params.page || '1'));
   const pageSize = 12;
 
-  const [horses, total, copy] = await Promise.all([
+  const [horses, total, copy, images] = await Promise.all([
     getPublicHorses(pageSize, (page - 1) * pageSize),
     countPublicHorses(),
     getCachedSiteContent(),
+    getPublicManagedImages(),
   ]);
+  const hero = getManagedImage(images, 'horses.hero');
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
@@ -42,8 +46,8 @@ export default async function HorsesPage({ searchParams }: HorsesPageProps) {
       <Header />
       <main>
         <Hero
-          image="/api/media/site/gallery.hero"
-          imageAlt="ASCA horses"
+          image={hero.src}
+          imageAlt={hero.alt}
           title={siteText(copy, 'horses.hero.title')}
           subtitle={siteText(copy, 'horses.hero.subtitle')}
         />
@@ -61,7 +65,7 @@ export default async function HorsesPage({ searchParams }: HorsesPageProps) {
                     {horse.primaryUrl ? (
                       <Image
                         src={horse.primaryUrl}
-                        alt={horse.name}
+                        alt=""
                         width={600}
                         height={450}
                         className="aspect-[4/3] w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"

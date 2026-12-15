@@ -44,6 +44,11 @@ export default async function Members() {
           imageAlt={hero.alt}
           title={siteText(copy, 'members.hero.title')}
           subtitle={siteText(copy, 'members.hero.subtitle')}
+          cta={{
+            text: siteText(copy, 'members.final.applyCta'),
+            link: MEMBERSHIP_APPLICATION_URL,
+            newTab: true,
+          }}
         />
 
         {/* Main copy */}
@@ -132,14 +137,6 @@ export default async function Members() {
               <Link href="/share" className="btn-secondary border-white text-white hover:bg-white/10">
                 {siteText(copy, 'members.final.shareCta')}
               </Link>
-              <a
-                href={MEMBERSHIP_APPLICATION_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-secondary border-white text-white hover:bg-white/10"
-              >
-                {siteText(copy, 'members.final.applyCta')}
-              </a>
             </div>
           </div>
         </section>

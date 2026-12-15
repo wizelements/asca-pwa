@@ -57,7 +57,7 @@ export function getNextKnownEvent(events: AscaEvent[], now = new Date()): AscaEv
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   return [...events]
     .filter(isKnownDateEvent)
-    .sort(compareEvents)
+    .sort((a, b) => a.startDate!.localeCompare(b.startDate!) || compareEvents(a, b))
     .find((event) => {
       const endDate = getEventEndDate(event);
       return endDate ? endDate >= today : false;
@@ -66,6 +66,7 @@ export function getNextKnownEvent(events: AscaEvent[], now = new Date()): AscaEv
 
 export function getInitialCalendarMonth(events: AscaEvent[], now = new Date()): Date {
   const nextEvent = getNextKnownEvent(events, now);
-  const date = parseDateValue(nextEvent?.startDate) || parseDateValue(events.find(isKnownDateEvent)?.startDate) || now;
+  const start = parseDateValue(nextEvent?.startDate);
+  const date = start && start > now ? start : now;
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1));
 }

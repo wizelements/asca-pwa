@@ -62,6 +62,9 @@ function destinationFor(slot: SiteImageSlot): SlotDestination {
   if (slot === 'support.hero') {
     return { href: '/support-asca', page: 'Support ASCA', location: 'Top hero image', visibility: 'always', explanation: 'Visitors see this at the top of Support ASCA.' };
   }
+  if (slot === 'horses.hero') {
+    return { href: '/horses', page: 'Our Horses', location: 'Top hero image', visibility: 'always', explanation: 'Visitors see this at the top of Our Horses.' };
+  }
   if (slot === 'gallery.hero') {
     return { href: '/gallery', page: 'Gallery', location: 'Top hero image', visibility: 'always', explanation: 'Visitors see this at the top of the Gallery page.' };
   }
@@ -289,8 +292,9 @@ export default function AdminMediaLibrary() {
                       previewAlt={image.alt || image.title || image.slot}
                     />
                     <div>
-                      <label className="mb-1 block text-sm font-semibold text-brand-fg-primary">Alt text *</label>
+                      <label htmlFor={`alt-${image.slot}`} className="mb-1 block text-sm font-semibold text-brand-fg-primary">Alt text *</label>
                       <input
+                        id={`alt-${image.slot}`}
                         type="text"
                         value={image.alt}
                         onChange={(e) => updateImage(image.slot, { alt: e.target.value })}
