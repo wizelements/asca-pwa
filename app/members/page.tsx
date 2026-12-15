@@ -7,7 +7,7 @@ import ManagedImage from '@/components/media/ManagedImage';
 import { MEMBERSHIP_APPLICATION_URL } from '@/lib/content/site';
 import { getManagedImage } from '@/lib/media';
 import { getPublicManagedImages } from '@/lib/public-content';
-import { getCachedActiveMemberCount } from '@/lib/db/queries-cache';
+import { getCachedPublicMemberCount } from '@/lib/db/queries-cache';
 import { getCachedSiteContent, siteList, siteText } from '@/lib/site-content';
 
 export const metadata: Metadata = {
@@ -17,14 +17,14 @@ export const metadata: Metadata = {
 };
 
 export default async function Members() {
-  const [images, activeMemberCount, copy] = await Promise.all([
+  const [images, memberCount, copy] = await Promise.all([
     getPublicManagedImages(),
-    getCachedActiveMemberCount().catch(() => null),
+    getCachedPublicMemberCount().catch(() => null),
     getCachedSiteContent(),
   ]);
   const publicFacts = [
     { label: 'Years in operation', value: siteText(copy, 'members.fact.years') },
-    { label: 'Members', value: activeMemberCount !== null ? String(activeMemberCount) : '—' },
+    { label: 'Members', value: memberCount !== null ? String(memberCount) : '—' },
     { label: 'Trail rides completed', value: siteText(copy, 'members.fact.trails') },
     { label: 'Parades completed', value: siteText(copy, 'members.fact.parades') },
     { label: 'Community giving', value: siteText(copy, 'members.fact.giving') },

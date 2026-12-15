@@ -10,7 +10,9 @@ export function middleware(request: NextRequest) {
   }
 
   if (!request.cookies.has('asca_admin_session')) {
-    return NextResponse.redirect(new URL('/admin/login', request.url));
+    const login = new URL('/admin/login', request.url);
+    if (pathname === '/admin/members') login.searchParams.set('returnTo', 'members');
+    return NextResponse.redirect(login);
   }
 
   return NextResponse.next();

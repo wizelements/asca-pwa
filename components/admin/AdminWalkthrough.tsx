@@ -57,8 +57,8 @@ const STEPS: WalkthroughStep[] = [
     group: 'People',
     title: 'Members — official member records',
     body: 'Members stores ASCA’s private roster: name, email, join date, roles, internal photo/bio, active status, and verification state. Individual roster records are not published as a directory.',
-    useFor: 'Maintaining the private ASCA member roster. The number of records marked Active supplies the public member count on Meet ASCA.',
-    bestPractice: 'Use Contacts for broader relationship history and Members for the official roster. Keep Active status accurate because that count is public; do not delete historical members just to remove them from the count.',
+    useFor: 'Upload a name list or update a member record. Meet ASCA uses the active roster total after the initial roster is complete.',
+    bestPractice: 'Use Contacts for relationship history and Members for the official roster. Mark past members inactive to keep their records.',
     href: '/admin/members',
     action: 'Open Members',
   },
@@ -164,7 +164,7 @@ const STEPS: WalkthroughStep[] = [
   },
 ];
 
-export default function AdminWalkthrough({ restartNonce = 0 }: { restartNonce?: number }) {
+export default function AdminWalkthrough({ restartNonce = 0, autoOpen = true }: { restartNonce?: number; autoOpen?: boolean }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -172,6 +172,7 @@ export default function AdminWalkthrough({ restartNonce = 0 }: { restartNonce?: 
   useEffect(() => {
     const search = new URLSearchParams(window.location.search);
     const forced = search.get('tour') === '1';
+    if (!autoOpen && !forced) return;
     const requestedStep = Number(search.get('tourStep'));
     const initialStep = Number.isInteger(requestedStep) && requestedStep >= 0 && requestedStep < STEPS.length
       ? requestedStep
@@ -186,7 +187,7 @@ export default function AdminWalkthrough({ restartNonce = 0 }: { restartNonce?: 
       setStep(initialStep);
       setOpen(true);
     }
-  }, []);
+  }, [autoOpen]);
 
   useEffect(() => {
     if (restartNonce > 0) {
