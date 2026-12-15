@@ -34,27 +34,26 @@ export const DONATION_METHODS = [
   { label: 'Zelle', handle: 'therealasca@gmail.com' },
 ];
 
-/** Canonical primary navigation (used by Header and Footer). */
+/** Primary navigation destinations and default labels. */
 export const NAV_LINKS = [
-  { href: '/', label: 'Home' },
-  { href: '/about', label: 'About' },
-  { href: '/members', label: 'Meet ASCA' },
-  { href: '/get-involved', label: 'Get Involved' },
-  { href: '/where-to-find-us', label: 'Event Calendar' },
-  { href: '/gallery', label: 'Gallery' },
-  { href: '/horses', label: 'Our Horses' },
-  { href: '/support-asca', label: 'Support ASCA' },
+  { id: 'about', href: '/about', label: 'About' },
+  { id: 'members', href: '/members', label: 'Meet ASCA' },
+  { id: 'involved', href: '/get-involved', label: 'Get Involved' },
+  { id: 'calendar', href: '/where-to-find-us', label: 'Event Calendar' },
+  { id: 'gallery', href: '/gallery', label: 'Gallery' },
+  { id: 'horses', href: '/horses', label: 'Our Horses' },
+  { id: 'support', href: '/support-asca', label: 'Support ASCA' },
 ];
 
 /** Footer navigation per client request. */
 export const FOOTER_LINKS = [
-  { href: '/', label: 'Home' },
-  { href: '/about', label: 'About' },
-  { href: '/members', label: 'Meet ASCA' },
-  { href: '/get-involved', label: 'Get Involved' },
-  { href: '/where-to-find-us', label: 'Event Calendar' },
-  { href: '/gallery', label: 'Club Activity / Photo Gallery' },
-  { href: '/support-asca', label: 'Support ASCA' },
-  { href: '/share', label: 'Share ASCA' },
-  { href: '/#contact', label: 'Contact' },
+  { id: 'home', href: '/', label: 'Home' },
+  { id: 'about', href: '/about', label: 'About' },
+  { id: 'members', href: '/members', label: 'Meet ASCA' },
+  { id: 'involved', href: '/get-involved', label: 'Get Involved' },
+  { id: 'calendar', href: '/where-to-find-us', label: 'Event Calendar' },
+  { id: 'gallery', href: '/gallery', label: 'Club Activity / Photo Gallery' },
+  { id: 'support', href: '/support-asca', label: 'Support ASCA' },
+  { id: 'share', href: '/share', label: 'Share ASCA' },
+  { id: 'contact', href: '/#contact', label: 'Contact' },
 ];

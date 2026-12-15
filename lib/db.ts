@@ -1,4 +1,4 @@
-import { createClient as createHttpClient, type Client } from '@libsql/client/http';
+import { createClient as createHttpClient, type Client, type Transaction } from '@libsql/client/http';
 import { createRequire } from 'node:module';
 
 const nodeRequire = createRequire(import.meta.url);
@@ -34,4 +34,19 @@ export function getDb(): Client {
 
   client = createDbClient(url, authToken);
   return client;
+}
+
+export async function withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
+  // A BEGIN sent via db.execute() cannot hold a transaction across HTTP calls.
+  const tx = await getDb().transaction('write');
+  try {
+    const result = await fn(tx);
+    await tx.commit();
+    return result;
+  } catch (error) {
+    await tx.rollback().catch(() => {});
+    throw error;
+  } finally {
+    await tx.close();
+  }
 }

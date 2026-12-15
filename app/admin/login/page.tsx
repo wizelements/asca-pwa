@@ -31,7 +31,8 @@ export default function AdminLogin() {
       }
 
       const returnTo = new URLSearchParams(window.location.search).get('returnTo');
-      router.replace(returnTo === 'members' ? '/admin/members' : '/admin');
+      if (data.user?.role === 'viewer') router.replace('/admin/content');
+      else router.replace(returnTo === 'members' ? '/admin/members' : '/admin');
       router.refresh();
     } catch {
       setError('We could not sign you in. Please check your connection and try again.');

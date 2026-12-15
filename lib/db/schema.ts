@@ -33,6 +33,24 @@ export const siteContent = sqliteTable('site_content', {
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
 });
 
+export const siteContentHistory = sqliteTable('site_content_history', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  fieldKey: text('field_key').notNull(),
+  beforeValue: text('before_value').notNull(),
+  afterValue: text('after_value').notNull(),
+  actorId: integer('actor_id'),
+  actorName: text('actor_name').notNull(),
+  restoredFrom: integer('restored_from'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+});
+
+export const siteContentDrafts = sqliteTable('site_content_drafts', {
+  editorId: integer('editor_id').notNull(),
+  pageId: text('page_id').notNull(),
+  version: text('version').notNull(),
+  changes: text('changes').notNull(),
+}, (table) => [primaryKey({ columns: [table.editorId, table.pageId] })]);
+
 export const theme = sqliteTable('theme', {
   id: integer('id').primaryKey(),
   colors: text('colors', { mode: 'json' }).notNull().default(

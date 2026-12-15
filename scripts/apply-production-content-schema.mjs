@@ -20,16 +20,18 @@ if (!url || !authToken) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url));
-const sql = await readFile(join(here, '..', 'drizzle', '0005_add_site_content.sql'), 'utf8');
 const db = createClient({ url, authToken });
 
 try {
-  await db.executeMultiple(sql);
+  const migrations = ['0005_add_site_content.sql', '0006_add_site_content_history.sql', '0007_add_site_content_drafts.sql'];
+  for (const file of migrations) {
+    await db.executeMultiple(await readFile(join(here, '..', 'drizzle', file), 'utf8'));
+  }
   const check = await db.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'site_content' LIMIT 1"
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('site_content', 'site_content_history', 'site_content_drafts')"
   );
-  if (check.rows.length !== 1) {
-    throw new Error('[schema] site_content table was not verified after migration.');
+  if (check.rows.length !== migrations.length) {
+    throw new Error('[schema] Page text, history and draft tables were not verified after migration.');
   }
   console.log('[schema] Client-editable content schema verified.');
 } finally {

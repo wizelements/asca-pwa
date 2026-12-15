@@ -45,7 +45,7 @@ export default function AdminShell({
         </main>
       </div>
 
-      <AdminWalkthrough restartNonce={tourNonce} autoOpen={active !== '/admin/members'} />
+      <AdminWalkthrough restartNonce={tourNonce} />
     </div>
   );
 }
