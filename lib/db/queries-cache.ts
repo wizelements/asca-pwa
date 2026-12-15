@@ -1,7 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import {
   getGalleryImages as getGalleryImagesRaw,
-  getActiveMemberCount as getActiveMemberCountRaw,
   getSiteTagline as getSiteTaglineRaw,
   getSettings as getSettingsRaw,
   getTheme as getThemeRaw,
@@ -10,6 +9,7 @@ import {
 import { getPublicEvents as getPublicEventsRaw } from '@/lib/events';
 import { getManagedImagesFromRecord, type ManagedImage } from '@/lib/media';
 import { legacySiteMediaUrl } from '@/lib/media-storage';
+import { getPublicMemberCount } from '@/lib/member-roster';
 
 const CACHE_TAG_SETTINGS = 'settings';
 const CACHE_TAG_THEME = 'theme';
@@ -81,9 +81,9 @@ export const getCachedPublicEvents = unstable_cache(
   { revalidate: 60, tags: [CACHE_TAG_EVENTS] }
 );
 
-export const getCachedActiveMemberCount = unstable_cache(
-  async () => getActiveMemberCountRaw(),
-  ['active-member-count-public'],
+export const getCachedPublicMemberCount = unstable_cache(
+  async () => getPublicMemberCount(),
+  ['member-count-public'],
   { revalidate: 60, tags: [CACHE_TAG_MEMBERS] }
 );
 

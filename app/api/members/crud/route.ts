@@ -57,14 +57,14 @@ export async function POST(request: NextRequest) {
     if (!canWrite(user.role)) return forbidden();
     const body = await request.json();
 
-    if (!body.firstName || !body.lastName || !body.email) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    if (typeof body.firstName !== 'string' || !body.firstName.trim()) {
+      return NextResponse.json({ error: 'Enter a first name.' }, { status: 400 });
     }
 
     const member = await createMember({
-      firstName: body.firstName,
-      lastName: body.lastName,
-      email: body.email,
+      firstName: body.firstName.trim(),
+      lastName: typeof body.lastName === 'string' ? body.lastName.trim() : '',
+      email: typeof body.email === 'string' ? body.email.trim() : '',
       bio: body.bio,
       photo: body.photo,
       roles: body.roles || [],

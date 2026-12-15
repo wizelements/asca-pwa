@@ -11,3 +11,8 @@ CREATE TABLE IF NOT EXISTS site_content (
 
 CREATE INDEX IF NOT EXISTS site_content_updated_at_idx
   ON site_content(updated_at);
+
+-- ASCA's confirmed membership total while the initial roster is imported.
+-- Keep the row after the handoff so later deployments cannot reapply the total.
+INSERT INTO site_content (key, value) VALUES ('members.initial_count', '43')
+  ON CONFLICT(key) DO NOTHING;
