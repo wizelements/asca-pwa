@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+test.use({ serviceWorkers: 'block' });
+
 const ADMIN_EMAIL = 'e2e-admin@example.com';
 const ADMIN_PASSWORD = ['E2E', 'Admin', 'Only', '2026'].join('-');
 
